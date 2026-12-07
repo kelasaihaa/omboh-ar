@@ -520,80 +520,223 @@
       }
     },
 
+    _makeBoltedBench: function (group, w, d) {
+      const env = this._getStudioEnv();
+      const g = new THREE.Group();
+      const plate = new THREE.Mesh(
+        new THREE.BoxGeometry(w, 0.06, d),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.55, roughness: 0.45, envMap: env, envMapIntensity: 0.9 })
+      );
+      plate.position.y = 0.04;
+      const trim = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.03, 0.025, d + 0.03),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.25, envMap: env, envMapIntensity: 1.3 })
+      );
+      trim.position.y = 0.015;
+      g.add(plate, trim);
+
+      const boltMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.94, roughness: 0.15, envMap: env });
+      const bx = w / 2 - 0.09, bz = d / 2 - 0.09;
+      [[-bx, -bz], [bx, -bz], [-bx, bz], [bx, bz]].forEach(([x, z]) => {
+        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.02, 6), boltMat);
+        bolt.position.set(x, 0.078, z);
+        g.add(bolt);
+      });
+      group.add(g);
+      return g;
+    },
+
+    _makeDialGauge: function (radius, title, unitLbl, maxVal) {
+      const env = this._getStudioEnv();
+      const g = new THREE.Group();
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.22, envMap: env, envMapIntensity: 1.4 });
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.94, roughness: 0.15, envMap: env, envMapIntensity: 1.5 });
+
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.055, 32), brassMat);
+      body.rotation.x = Math.PI / 2;
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.012, 12, 32), chromeMat);
+      bezel.position.z = 0.028;
+
+      const fc = document.createElement("canvas");
+      fc.width = 256; fc.height = 256;
+      const ctx = fc.getContext("2d");
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath(); ctx.arc(128, 128, 122, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 4; ctx.stroke();
+
+      for (let i = 0; i <= 10; i++) {
+        const ang = Math.PI * 0.75 + (i / 10) * Math.PI * 1.5;
+        const r1 = 92, r2 = (i % 2 === 0) ? 74 : 82;
+        ctx.strokeStyle = (i >= 8) ? "#dc2626" : "#0f172a";
+        ctx.lineWidth = (i % 2 === 0) ? 4 : 2;
+        ctx.beginPath();
+        ctx.moveTo(128 + Math.cos(ang) * r1, 128 + Math.sin(ang) * r1);
+        ctx.lineTo(128 + Math.cos(ang) * r2, 128 + Math.sin(ang) * r2);
+        ctx.stroke();
+        if (i % 2 === 0) {
+          ctx.fillStyle = "#0f172a"; ctx.font = "bold 20px Segoe UI, sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(String(Math.round((i / 10) * maxVal)), 128 + Math.cos(ang) * 56, 128 + Math.sin(ang) * 56);
+        }
+      }
+      ctx.fillStyle = "#0369a1"; ctx.font = "bold 19px Segoe UI, sans-serif"; ctx.textAlign = "center";
+      ctx.fillText(title, 128, 168);
+      ctx.fillStyle = "#334155"; ctx.font = "bold 17px monospace";
+      ctx.fillText(unitLbl, 128, 194);
+
+      const face = new THREE.Mesh(
+        new THREE.CircleGeometry(radius * 0.94, 32),
+        new THREE.MeshBasicMaterial({ map: this._makeTex(fc) })
+      );
+      face.position.z = 0.030;
+
+      const needlePivot = new THREE.Group();
+      needlePivot.position.z = 0.034;
+      const needle = new THREE.Mesh(
+        new THREE.BoxGeometry(radius * 0.72, 0.014, 0.006),
+        new THREE.MeshBasicMaterial({ color: 0xdc2626 })
+      );
+      needle.position.x = radius * 0.28;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.012, 16), brassMat);
+      cap.rotation.x = Math.PI / 2;
+      needlePivot.add(needle, cap);
+
+      const glass = new THREE.Mesh(
+        new THREE.CircleGeometry(radius * 0.96, 32),
+        new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.20, roughness: 0.05, metalness: 0.2, envMap: env })
+      );
+      glass.position.z = 0.038;
+
+      g.add(body, bezel, face, needlePivot, glass);
+      return {
+        group: g,
+        setFraction: function (frac) {
+          const f = Math.max(0, Math.min(1, frac));
+          // 0 -> -135 deg (+3pi/4 in canvas Y-down => +135 deg around Z), 1 -> -135 deg
+          needlePivot.rotation.z = (Math.PI * 0.75) - f * (Math.PI * 1.5);
+        }
+      };
+    },
+
+    _makeDigitalLcd: function (w, h, labelTop, accentHex) {
+      const env = this._getStudioEnv();
+      const g = new THREE.Group();
+      const shell = new THREE.Mesh(
+        new THREE.BoxGeometry(w + 0.04, h + 0.04, 0.08),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.30, envMap: env })
+      );
+      const cvs = document.createElement("canvas");
+      cvs.width = 320; cvs.height = 160;
+      const tex = this._makeTex(cvs);
+      const screen = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ map: tex })
+      );
+      screen.position.z = 0.042;
+      g.add(shell, screen);
+
+      const update = (valStr, subStr) => {
+        const ctx = cvs.getContext("2d");
+        ctx.fillStyle = "#021814";
+        ctx.fillRect(0, 0, 320, 160);
+        ctx.strokeStyle = accentHex || "#10b981";
+        ctx.lineWidth = 6;
+        ctx.strokeRect(4, 4, 312, 152);
+        ctx.fillStyle = "#94a3b8";
+        ctx.font = "bold 22px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(labelTop, 160, 34);
+        ctx.fillStyle = accentHex || "#4ade80";
+        ctx.font = "bold 54px monospace";
+        ctx.fillText(valStr, 160, 96);
+        if (subStr) {
+          ctx.fillStyle = "#fde047";
+          ctx.font = "bold 20px Segoe UI, sans-serif";
+          ctx.fillText(subStr, 160, 138);
+        }
+        tex.needsUpdate = true;
+      };
+      return { group: g, update };
+    },
+
     _createSedanMesh: function (colorHex, scaleFactor) {
       const env = this._getStudioEnv();
       const s = scaleFactor || 1;
       const car = new THREE.Group();
       car.scale.set(s, s, s);
 
-      // Profil sisi kereta aerodinamik (ExtrudeGeometry terchamfer)
+      // Profil coupe sukan realistik (ExtrudeGeometry terchamfer + spoiler belakang)
       const sh = new THREE.Shape();
-      sh.moveTo(-0.38, 0.06);
-      sh.lineTo(0.38, 0.06);
-      sh.lineTo(0.39, 0.14);
-      sh.lineTo(0.24, 0.21);
-      sh.lineTo(0.11, 0.33);
-      sh.lineTo(-0.15, 0.33);
-      sh.lineTo(-0.29, 0.21);
-      sh.lineTo(-0.39, 0.19);
-      sh.lineTo(-0.38, 0.06);
+      sh.moveTo(-0.42, 0.065);
+      sh.lineTo(0.42, 0.065);
+      sh.lineTo(0.44, 0.125);
+      sh.lineTo(0.32, 0.18);
+      sh.lineTo(0.14, 0.21);
+      sh.lineTo(0.02, 0.315);
+      sh.lineTo(-0.20, 0.315);
+      sh.lineTo(-0.35, 0.205);
+      sh.lineTo(-0.44, 0.205);
+      sh.lineTo(-0.45, 0.13);
+      sh.lineTo(-0.42, 0.065);
 
       const bodyGeo = new THREE.ExtrudeGeometry(sh, {
         depth: 0.34, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.018, bevelSegments: 3
       });
       bodyGeo.translate(0, 0, -0.17);
       const bodyMat = new THREE.MeshStandardMaterial({
-        color: colorHex, metalness: 0.65, roughness: 0.22, envMap: env, envMapIntensity: 1.45
+        color: colorHex, metalness: 0.72, roughness: 0.20, envMap: env, envMapIntensity: 1.5
       });
       car.add(new THREE.Mesh(bodyGeo, bodyMat));
 
-      // Kabin Cermin Gelap Berkilat
       const glassShape = new THREE.Shape();
-      glassShape.moveTo(-0.26, 0.205);
-      glassShape.lineTo(0.21, 0.205);
-      glassShape.lineTo(0.095, 0.315);
-      glassShape.lineTo(-0.14, 0.315);
+      glassShape.moveTo(-0.32, 0.205);
+      glassShape.lineTo(0.11, 0.205);
+      glassShape.lineTo(0.01, 0.302);
+      glassShape.lineTo(-0.19, 0.302);
       glassShape.closePath();
       const glassGeo = new THREE.ExtrudeGeometry(glassShape, { depth: 0.352, bevelEnabled: false });
       glassGeo.translate(0, 0, -0.176);
       const glassMat = new THREE.MeshStandardMaterial({
-        color: 0x0f172a, metalness: 0.92, roughness: 0.08, envMap: env, envMapIntensity: 1.7
+        color: 0x09111f, metalness: 0.94, roughness: 0.06, envMap: env, envMapIntensity: 1.7
       });
       car.add(new THREE.Mesh(glassGeo, glassMat));
 
-      // Lampu Hadapan LED + Lampu Brek Belakang
-      const headMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.75 });
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.045, 0.28), headMat);
-      hl.position.set(0.395, 0.135, 0);
+      const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.018, 0.32), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6 }));
+      spoiler.position.set(-0.41, 0.235, 0);
+      car.add(spoiler);
+
+      const headMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, emissive: 0xfef08a, emissiveIntensity: 0.85 });
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.04, 0.28), headMat);
+      hl.position.set(0.44, 0.125, 0);
       car.add(hl);
 
-      const brakeMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xef4444, emissiveIntensity: 0.2 });
-      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.048, 0.29), brakeMat);
-      bl.position.set(-0.395, 0.15, 0);
+      const brakeMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, emissive: 0xef4444, emissiveIntensity: 0.25 });
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.044, 0.30), brakeMat);
+      bl.position.set(-0.45, 0.16, 0);
       car.add(bl);
 
-      // 4 Roda Tayar Getah + Rim Aloi Krom
+      // 4 Roda + Cakera Brek Bercahaya Oren Bila Memberhenti
       const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.15, roughness: 0.85 });
       const rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.94, roughness: 0.15, envMap: env, envMapIntensity: 1.5 });
+      const rotorMat = new THREE.MeshStandardMaterial({ color: 0x64748b, emissive: 0xea580c, emissiveIntensity: 0.0, metalness: 0.8, roughness: 0.25 });
       const wheels = [];
-      [[-0.22, 0.185], [-0.22, -0.185], [0.22, 0.185], [0.22, -0.185]].forEach(([wx, wz]) => {
+      [[-0.25, 0.185], [-0.25, -0.185], [0.24, 0.185], [0.24, -0.185]].forEach(([wx, wz]) => {
         const wg = new THREE.Group();
-        wg.position.set(wx, 0.075, wz);
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.055, 24), tireMat);
+        wg.position.set(wx, 0.078, wz);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.056, 28), tireMat);
         tire.rotation.x = Math.PI / 2;
-        wg.add(tire);
-        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.059, 16), rimMat);
-        rim.rotation.x = Math.PI / 2;
-        wg.add(rim);
-        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.014, 0.062), rimMat);
-        wg.add(spoke);
-        const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.075, 0.062), rimMat);
-        wg.add(spoke2);
+        const rotor = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.046, 20), rotorMat);
+        rotor.rotation.x = Math.PI / 2;
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.007, 8, 20), rimMat);
+        rim.position.z = wz > 0 ? 0.025 : -0.025;
+        const sp1 = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.012, 0.058), rimMat);
+        const sp2 = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.082, 0.058), rimMat);
+        wg.add(tire, rotor, rim, sp1, sp2);
         car.add(wg);
         wheels.push(wg);
       });
 
-      return { group: car, wheels, brakeMat };
+      return { group: car, wheels, brakeMat, rotorMat };
     },
 
     _makeArrow3D: function (colorHex, emissiveHex) {
@@ -958,96 +1101,117 @@
     },
 
     // =========================================================================
-    // TOPIK 2: KINEMATIK KERETA MEMBREK SUVAT REALISTIK PBR
+    // TOPIK 2: KINEMATIK UJIAN BREK DINAMIK & CAKERA BREK REALISTIK PBR
     // =========================================================================
     _buildTopic2Scene: function (hostEl) {
       const rootGroup = new THREE.Group();
       const env = this._getStudioEnv();
       this._addStudioLights(rootGroup);
 
-      // Jalan Raya Turapan Tertekstur + Garisan Putih & Penanda Jarak
+      this._makeBoltedBench(rootGroup, 2.48, 1.08);
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.94, roughness: 0.14, envMap: env, envMapIntensity: 1.5 });
+      const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.30, envMap: env });
+
+      // Landasan Ujian Konkrit Perak Terang supaya kesan tayar & skala jarak 100% jelas!
       const rdCvs = document.createElement("canvas");
       rdCvs.width = 1024; rdCvs.height = 384;
       const rctx = rdCvs.getContext("2d");
-      rctx.fillStyle = "#1f2937";
+      rctx.fillStyle = "#94a3b8";
       rctx.fillRect(0, 0, 1024, 384);
-      for (let i = 0; i < 2400; i++) {
+      for (let i = 0; i < 2200; i++) {
         const rx = (i * 73) % 1024, ry = (i * 137) % 384;
-        const sh = 28 + (i % 24);
-        rctx.fillStyle = `rgb(${sh},${sh + 4},${sh + 10})`;
+        const sh = 128 + (i % 34);
+        rctx.fillStyle = `rgb(${sh},${sh + 4},${sh + 8})`;
         rctx.fillRect(rx, ry, 2, 2);
       }
-      // Bahu jalan kuning/putih & garisan tengah putus-putus
-      rctx.fillStyle = "#e2e8f0";
-      rctx.fillRect(0, 24, 1024, 10);
-      rctx.fillRect(0, 350, 1024, 10);
+      // Bahu jalan kuning keselamatan & garisan putus-putus tengah
+      rctx.fillStyle = "#f8fafc";
+      rctx.fillRect(0, 20, 1024, 12);
+      rctx.fillRect(0, 352, 1024, 12);
       rctx.fillStyle = "#facc15";
-      for (let dx = 20; dx < 1024; dx += 88) {
-        rctx.fillRect(dx, 186, 48, 12);
-      }
-      // Skala jarak di bahu jalan bawah
-      rctx.fillStyle = "#94a3b8";
-      rctx.font = "bold 20px monospace";
+      for (let dx = 30; dx < 1024; dx += 86) rctx.fillRect(dx, 186, 48, 10);
+
+      // Pembaris Jarak Jelas atas konkrit (0 m .. 100 m)
+      rctx.fillStyle = "#0f172a";
+      rctx.font = "bold 22px monospace";
       rctx.textAlign = "center";
       ["0 m", "25 m", "50 m", "75 m", "100 m"].forEach((lbl, idx) => {
-        const px = 90 + idx * 210;
-        rctx.fillRect(px - 2, 315, 4, 24);
-        rctx.fillText(lbl, px, 305);
+        const px = 110 + idx * 200;
+        rctx.fillRect(px - 2, 310, 4, 36);
+        rctx.fillText(lbl, px, 298);
       });
 
       const roadMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(2.55, 0.12, 1.05),
-        new THREE.MeshStandardMaterial({ map: this._makeTex(rdCvs), roughness: 0.78, metalness: 0.15, envMap: env, envMapIntensity: 0.7 })
+        new THREE.BoxGeometry(2.40, 0.06, 0.94),
+        new THREE.MeshStandardMaterial({ map: this._makeTex(rdCvs), roughness: 0.70, metalness: 0.15, envMap: env, envMapIntensity: 0.7 })
       );
-      roadMesh.position.set(0, 0.06, 0);
+      roadMesh.position.set(0, 0.10, 0);
       rootGroup.add(roadMesh);
 
-      // Pengadang Konkrit Kiri & Kanan Jalan
-      const kerbMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65, metalness: 0.25, envMap: env });
-      const kerbBack = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.08, 0.08), kerbMat);
-      kerbBack.position.set(0, 0.15, -0.49);
-      rootGroup.add(kerbBack);
-
-      // Kesan Tayar Brek Berkembar (skid marks)
+      // Kesan Tayar Brek Berkontras Tinggi (Hitam + Tepi Oren Geseran Haba)
       const skidGroup = new THREE.Group();
-      const skidMat = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.72 });
-      const skidL = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.055), skidMat);
-      skidL.rotation.x = -Math.PI / 2; skidL.position.set(0, 0.123, -0.185);
-      const skidR = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.055), skidMat);
-      skidR.rotation.x = -Math.PI / 2; skidR.position.set(0, 0.123, 0.185);
-      skidGroup.add(skidL, skidR);
+      const skidDarkMat = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.88 });
+      const skidHeatMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.72 });
+      [-0.18, 0.18].forEach((sz) => {
+        const sl = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.06), skidDarkMat);
+        sl.rotation.x = -Math.PI / 2; sl.position.set(0, 0.133, sz);
+        const hl = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.02), skidHeatMat);
+        hl.rotation.x = -Math.PI / 2; hl.position.set(0, 0.134, sz);
+        skidGroup.add(sl, hl);
+      });
       skidGroup.position.set(-0.92, 0, 0);
       skidGroup.scale.x = 0.01;
       rootGroup.add(skidGroup);
 
-      // Pintu Sensor Laser Garisan Berhenti (Bergerak mengikut jarak brek s!)
-      const gateGroup = new THREE.Group();
-      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.18, envMap: env, envMapIntensity: 1.45 });
-      const postL = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.56, 20), chromeMat);
-      postL.position.set(0, 0.40, -0.44);
-      const postR = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.56, 20), chromeMat);
-      postR.position.set(0, 0.40, 0.44);
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.90, 16), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
-      beam.rotation.x = Math.PI / 2; beam.position.set(0, 0.65, 0);
-      const flagBox = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.44), new THREE.MeshStandardMaterial({ color: 0x059669, emissive: 0x047857, emissiveIntensity: 0.4 }));
-      flagBox.position.set(0, 0.65, 0);
-      gateGroup.add(postL, postR, beam, flagBox);
-      gateGroup.position.set(0.38, 0, 0);
-      rootGroup.add(gateGroup);
+      // Gerbang Photogate 1 (Mula Brek: u) + Meter Halaju Dial
+      const makeGate = (colorHex, emHex) => {
+        const gg = new THREE.Group();
+        const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.56, 20), chromeMat);
+        pL.position.set(0, 0.41, -0.44);
+        const pR = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.56, 20), chromeMat);
+        pR.position.set(0, 0.41, 0.44);
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.06, 0.92), steelMat);
+        bar.position.set(0, 0.70, 0);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.024, 0.52), new THREE.MeshStandardMaterial({ color: colorHex, emissive: emHex, emissiveIntensity: 0.7 }));
+        led.position.set(0, 0.70, 0);
+        gg.add(pL, pR, bar, led);
+        return gg;
+      };
+      const startGate = makeGate(0xfde047, 0xeab308);
+      startGate.position.set(-0.88, 0, 0);
+      rootGroup.add(startGate);
 
-      // Kereta Sedan Logam Merah Realistik
-      const carObj = this._createSedanMesh(0xdc2626, 0.92);
-      carObj.group.position.set(-0.92, 0.125, 0);
+      const speedo = this._makeDialGauge(0.15, "HALAJU", "m/s", 40);
+      speedo.group.position.set(-0.88, 0.92, 0.05);
+      speedo.setFraction(25 / 40);
+      rootGroup.add(speedo.group);
+
+      const stopGate = makeGate(0x4ade80, 0x16a34a);
+      stopGate.position.set(0.45, 0, 0);
+      rootGroup.add(stopGate);
+
+      // Rasuk Dimensi 3D Menunjukkan Jarak Brek s di Hadapan Jalan
+      const dimBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.014, 0.014, 1.0, 12),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      dimBeam.rotation.z = Math.PI / 2;
+      dimBeam.position.set(-0.20, 0.19, 0.49);
+      rootGroup.add(dimBeam);
+
+      // Kereta Uji Coupe Biru Metalik (dengan Cakera Brek Bercahaya)
+      const carObj = this._createSedanMesh(0x0284c7, 0.88);
+      carObj.group.position.set(-0.88, 0.135, 0);
       rootGroup.add(carObj.group);
 
-      this._makePartTag(rootGroup, "Halaju Awal (u)", -0.82, 0.85, -0.90, 0.44, "#fde047");
-      this._makePartTag(rootGroup, "Kesan Brek", -0.05, 0.72, -0.20, 0.14, "#f87171");
-      this._makePartTag(rootGroup, "Garisan Berhenti", 0.74, 0.88, 0.40, 0.65, "#4ade80");
+      this._makePartTag(rootGroup, "Mula Brek (u)", -0.88, 1.18, -0.88, 0.98, "#fde047");
+      this._makePartTag(rootGroup, "Kesan Brek (s)", -0.22, 0.64, -0.22, 0.15, "#fb923c");
+      this._makePartTag(rootGroup, "Garisan Berhenti", 0.78, 0.92, 0.50, 0.70, "#4ade80");
 
-      const board = this._makeGlassBoard(rootGroup, 2.24, 0.84, 0, 1.76, 0.02, 1024, 384);
+      const board = this._makeGlassBoard(rootGroup, 2.24, 0.80, 0, 1.82, 0.03, 1024, 365);
       hostEl.object3D.add(rootGroup);
 
-      this._t2 = { carObj, skidGroup, gateGroup, board };
+      this._t2 = { carObj, skidGroup, stopGate, dimBeam, speedo, board };
     },
 
     _redrawTopic2Board: function (calc) {
@@ -1059,30 +1223,26 @@
 
       this._drawBoardShell(
         ctx, W, H,
-        en ? "VELOCITY–TIME GRAPH & BRAKING DISTANCE (SUVAT)" : "GRAF HALAJU–MASA & JARAK BREK (SUVAT)",
-        this.isActive ? (en ? "BRAKING APPLIED" : "BREK DITEKAN") : (en ? "READY TO TEST" : "SEDIA DIUJI"),
+        en ? "BRAKING KINEMATICS: v–t GRAPH & STOPPING DISTANCE" : "KINEMATIK BREK: GRAF v–t & JARAK BERHENTI (s)",
+        this.isActive ? (en ? "BRAKE DISCS ENGAGED" : "CAKERA BREK MENCENGKAM") : (en ? "READY AT u" : "SEDIA PADA HALAJU u"),
         this.isActive ? "#7f1d1d" : "#0c4a6e",
         this.isActive ? "#fca5a5" : "#7dd3fc"
       );
 
-      // Graf v-t sebelah kiri
-      const gx = 78, gy = 86, gw = 430, gh = 200;
+      const gx = 78, gy = 82, gw = 430, gh = 186;
       ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-      ctx.beginPath(); ctx.roundRect(gx - 38, gy - 10, gw + 64, gh + 44, 12); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(gx - 38, gy - 8, gw + 64, gh + 40, 12); ctx.fill();
 
-      const yZero = gy + gh - 20, yTop = gy + 16 + (1 - calc.u / 35) * 110;
+      const yZero = gy + gh - 18, yTop = gy + 16 + (1 - calc.u / 35) * 102;
       const xZero = gx + 12, xEnd = gx + 60 + (calc.stopTime / 7) * (gw - 90);
 
-      // Kawasan berlorek = Jarak Brek s
       ctx.fillStyle = "rgba(56, 189, 248, 0.28)";
       ctx.beginPath(); ctx.moveTo(xZero, yZero); ctx.lineTo(xZero, yTop); ctx.lineTo(xEnd, yZero); ctx.closePath(); ctx.fill();
 
-      // Paksi
       ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(xZero, gy); ctx.lineTo(xZero, yZero); ctx.lineTo(gx + gw, yZero); ctx.stroke();
 
-      // Garisan nyahpecutan
-      ctx.strokeStyle = "#f43f5e"; ctx.lineWidth = 5;
+      ctx.strokeStyle = "#fb923c"; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(xZero, yTop); ctx.lineTo(xEnd, yZero); ctx.stroke();
 
       ctx.fillStyle = "#fde047"; ctx.font = "bold 20px monospace"; ctx.textAlign = "right";
@@ -1091,36 +1251,34 @@
       ctx.fillText("v(m/s)", xZero - 6, gy + 12);
       ctx.textAlign = "center";
       ctx.fillText(`t = ${calc.stopTime.toFixed(1)} s`, xEnd, yZero + 20);
+      ctx.fillStyle = "#38bdf8"; ctx.font = "bold 21px Segoe UI, sans-serif";
+      ctx.fillText(`Luas = s = ${calc.dist.toFixed(1)} m`, (xZero + xEnd) / 2 + 28, (yZero + yTop) / 2 + 10);
 
-      ctx.fillStyle = "#38bdf8"; ctx.font = "bold 22px Segoe UI, sans-serif";
-      ctx.fillText(`Luas = s = ${calc.dist.toFixed(1)} m`, (xZero + xEnd) / 2 + 24, (yZero + yTop) / 2 + 12);
-
-      // Panel pengiraan kanan
       ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
-      ctx.beginPath(); ctx.roundRect(560, 76, 430, 224, 14); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(560, 74, 430, 212, 14); ctx.fill();
       ctx.strokeStyle = "#10b981"; ctx.lineWidth = 2.5; ctx.stroke();
 
-      ctx.fillStyle = "#94a3b8"; ctx.font = "bold 19px Segoe UI, sans-serif"; ctx.textAlign = "left";
-      ctx.fillText(en ? "GIVEN PARAMETERS:" : "MAKLUMAT DIBERI:", 584, 110);
-      ctx.fillStyle = "#f8fafc"; ctx.font = "bold 22px monospace";
-      ctx.fillText(`u = ${calc.u.toFixed(0)} m/s   |   v = 0 m/s`, 584, 146);
-      ctx.fillText(`a = −${calc.a.toFixed(1)} m/s² |   t = ${calc.stopTime.toFixed(1)} s`, 584, 180);
+      ctx.fillStyle = "#94a3b8"; ctx.font = "bold 18px Segoe UI, sans-serif"; ctx.textAlign = "left";
+      ctx.fillText(en ? "BRAKING DATA (EXAMPLE 2.2):" : "DATA UJIAN BREK (CONTOH 2.2):", 584, 106);
+      ctx.fillStyle = "#f8fafc"; ctx.font = "bold 21px monospace";
+      ctx.fillText(`u = ${calc.u.toFixed(0)} m/s   |   v = 0 m/s`, 584, 142);
+      ctx.fillText(`a = −${calc.a.toFixed(1)} m/s² |   t = ${calc.stopTime.toFixed(1)} s`, 584, 174);
 
       ctx.fillStyle = "#064e3b";
-      ctx.beginPath(); ctx.roundRect(582, 206, 386, 74, 12); ctx.fill();
-      ctx.fillStyle = "#4ade80"; ctx.font = "bold 25px monospace"; ctx.textAlign = "center";
-      ctx.fillText(`s = u² / 2|a| = ${calc.dist.toFixed(1)} m`, 775, 244);
+      ctx.beginPath(); ctx.roundRect(582, 198, 386, 68, 12); ctx.fill();
+      ctx.fillStyle = "#4ade80"; ctx.font = "bold 24px monospace"; ctx.textAlign = "center";
+      ctx.fillText(`s = u² / 2|a| = ${calc.dist.toFixed(1)} m`, 775, 233);
 
-      ctx.fillStyle = "#fde047"; ctx.font = "bold 21px Segoe UI, sans-serif";
+      ctx.fillStyle = "#fde047"; ctx.font = "bold 20px Segoe UI, sans-serif";
       ctx.fillText(
-        en ? "Doubling speed quadruples braking distance!" : "Laju 2× ganda → jarak membrek jadi 4× ganda jauh!",
-        W / 2, 342
+        en ? "High initial velocity needs longer braking distance to stop!" : "Halaju awal tinggi perlukan jarak membrek lebih jauh untuk berhenti!",
+        W / 2, 326
       );
       tex.needsUpdate = true;
     },
 
     // =========================================================================
-    // TOPIK 3: LIF & DAYA NORMAL NEWTON REALISTIK PBR
+    // TOPIK 3: LIF UJI DAYA NORMAL & BEBAN KALIBRASI 60 KG REALISTIK PBR
     // =========================================================================
     _buildTopic3Scene: function (hostEl) {
       const rootGroup = new THREE.Group();
@@ -1130,33 +1288,36 @@
       const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.34, envMap: env, envMapIntensity: 1.3 });
       const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.94, roughness: 0.14, envMap: env, envMapIntensity: 1.5 });
       const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.22, envMap: env, envMapIntensity: 1.4 });
-      const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.15, roughness: 0.08, transparent: true, opacity: 0.20, envMap: env, side: THREE.DoubleSide });
+      const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.82, roughness: 0.38, envMap: env, envMapIntensity: 1.1 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.15, roughness: 0.08, transparent: true, opacity: 0.22, envMap: env, side: THREE.DoubleSide });
 
-      this._makeBasePlinth(rootGroup, 1.75, 1.15);
+      this._makeBoltedBench(rootGroup, 1.85, 1.12);
 
       // Penahan Spring Keselamatan di Lubang Aci Bawah
       [-0.22, 0.22].forEach((sx) => {
-        const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 16), brassMat);
-        sp.position.set(sx, 0.13, 0);
-        rootGroup.add(sp);
+        for (let c = 0; c < 4; c++) {
+          const coil = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.011, 8, 20), brassMat);
+          coil.rotation.x = Math.PI / 2;
+          coil.position.set(sx, 0.09 + c * 0.025, 0);
+          rootGroup.add(coil);
+        }
       });
 
       // Menara Aci Lif Keluli H-Beam Kiri & Kanan + Rasuk Atas
       [-0.58, 0.58].forEach((px) => {
-        const col = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.56, 0.11), steelMat);
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.54, 0.11), steelMat);
         col.position.set(px, 0.84, 0);
-        rootGroup.add(col);
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.025, 1.56, 0.03), chromeMat);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.025, 1.54, 0.03), chromeMat);
         rail.position.set(px + (px < 0 ? 0.048 : -0.048), 0.84, 0);
-        rootGroup.add(rail);
+        rootGroup.add(col, rail);
       });
-      const headerBeam = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.10, 0.24), steelMat);
-      headerBeam.position.set(0, 1.62, 0);
+      const headerBeam = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.09, 0.24), steelMat);
+      headerBeam.position.set(0, 1.61, 0);
       rootGroup.add(headerBeam);
 
       // Roda Takal Atas Berputar (Sheave Pulley)
       const pulley = new THREE.Group();
-      pulley.position.set(0, 1.52, 0);
+      pulley.position.set(0, 1.51, 0);
       const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 28), brassMat);
       wheel.rotation.x = Math.PI / 2;
       const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.065), chromeMat);
@@ -1164,78 +1325,107 @@
       pulley.add(wheel, spoke, spoke2);
       rootGroup.add(pulley);
 
-      // Kabel Keluli Penghubung
       const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.0, 14), chromeMat);
       cable.position.set(0, 1.25, 0);
       rootGroup.add(cable);
 
-      // Kabin Lif Kaca & Keluli Moden
+      // Kabin Lif Kaca & Keluli Kejuruteraan
       const cabin = new THREE.Group();
       cabin.position.set(0, 0.45, 0);
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.06, 0.72), steelMat);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.06, 0.72), steelMat);
-      roof.position.y = 0.76;
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.06, 0.70), steelMat);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.06, 0.70), steelMat);
+      roof.position.y = 0.78;
       const roofLed = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.015, 0.46), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
-      roofLed.position.y = 0.725;
+      roofLed.position.y = 0.745;
       cabin.add(floor, roof, roofLed);
 
-      // Tiang Bingkai Kaca 4 Penjuru + Panel Kaca
-      [[-0.45, -0.33], [0.45, -0.33], [-0.45, 0.33], [0.45, 0.33]].forEach(([cx, cz]) => {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.76, 12), chromeMat);
-        post.position.set(cx, 0.38, cz);
+      [[-0.45, -0.32], [0.45, -0.32], [-0.45, 0.32], [0.45, 0.32]].forEach(([cx, cz]) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.78, 12), chromeMat);
+        post.position.set(cx, 0.39, cz);
         cabin.add(post);
       });
-      const glassWall = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.70, 0.66), glassMat);
-      glassWall.position.y = 0.38;
+      const glassWall = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.72, 0.64), glassMat);
+      glassWall.position.y = 0.39;
       cabin.add(glassWall);
 
-      // Penimbang Digital Makmal di Lantai Lif
-      const scaleBody = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.045, 0.32), new THREE.MeshStandardMaterial({ color: 0x059669, metalness: 0.4, roughness: 0.3, envMap: env }));
-      scaleBody.position.set(0, 0.052, 0);
-      cabin.add(scaleBody);
-      const scaleScreen = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.015, 0.06), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
-      scaleScreen.position.set(0, 0.075, 0.12);
-      cabin.add(scaleScreen);
+      // Penimbang Spring & LCD Digital Di Dalam Kabin
+      const scaleBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.04, 0.38), steelMat);
+      scaleBase.position.set(0, 0.05, 0);
+      cabin.add(scaleBase);
 
-      // Penumpang 3D Realistik (Baju Korporat Biru + Kepala)
-      const legMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
-      const shirtMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.55 });
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 });
-      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.22, 16), legMat);
-      legL.position.set(-0.045, 0.18, 0);
-      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.22, 16), legMat);
-      legR.position.set(0.045, 0.18, 0);
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.24, 20), shirtMat);
-      torso.position.set(0, 0.40, 0);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.068, 20, 16), skinMat);
-      head.position.set(0, 0.58, 0);
-      cabin.add(legL, legR, torso, head);
+      // Spring Gegelung Keluli Penimbang (memampat ikut R!)
+      const springGroup = new THREE.Group();
+      springGroup.position.set(0, 0.07, 0);
+      for (let s = 0; s < 5; s++) {
+        const sc = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.014, 10, 24), chromeMat);
+        sc.rotation.x = Math.PI / 2;
+        sc.position.y = 0.02 + s * 0.022;
+        springGroup.add(sc);
+      }
+      cabin.add(springGroup);
 
-      // Anak Panah Vektor Daya 3D: Normal R (Hijau ke Atas) & Berat W (Merah ke Bawah)
+      // Dulang Penimbang + Paparan LCD Depan
+      const scalePan = new THREE.Group();
+      scalePan.position.set(0, 0.19, 0);
+      const panPlate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.035, 0.36), chromeMat);
+      scalePan.add(panPlate);
+
+      // Pemberat Kalibrasi Bertingkat 60 kg (Besi Tuang + Loyang + Pemegang Krom)
+      const wDisc1 = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.11, 28), ironMat);
+      wDisc1.position.y = 0.072;
+      const wDisc2 = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.10, 28), brassMat);
+      wDisc2.position.y = 0.175;
+      const wDisc3 = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 0.08, 28), ironMat);
+      wDisc3.position.y = 0.265;
+      const wGrip = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.011, 10, 20), chromeMat);
+      wGrip.position.y = 0.33;
+
+      // Plat Cap "60 kg" pada Pemberat
+      const mCvs = document.createElement("canvas");
+      mCvs.width = 160; mCvs.height = 64;
+      const mctx = mCvs.getContext("2d");
+      mctx.fillStyle = "#0f172a"; mctx.fillRect(0, 0, 160, 64);
+      mctx.strokeStyle = "#fde047"; mctx.lineWidth = 4; mctx.strokeRect(3, 3, 154, 58);
+      mctx.fillStyle = "#fde047"; mctx.font = "bold 30px monospace"; mctx.textAlign = "center"; mctx.textBaseline = "middle";
+      mctx.fillText("60 kg", 80, 32);
+      const massBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.065), new THREE.MeshBasicMaterial({ map: this._makeTex(mCvs) }));
+      massBadge.position.set(0, 0.175, 0.128);
+      scalePan.add(wDisc1, wDisc2, wDisc3, wGrip, massBadge);
+      cabin.add(scalePan);
+
+      // Konsol LCD Digital Terbina pada Muka Penimbang + Meter Analog
+      const scaleLcd = this._makeDigitalLcd(0.30, 0.11, "SKALA NORMAL (R)", "#4ade80");
+      scaleLcd.group.position.set(0, 0.11, 0.23);
+      scaleLcd.update("588.6 N", "a = 0.0 m/s²");
+      cabin.add(scaleLcd.group);
+
       const arrowR = this._makeArrow3D(0x4ade80, 0x16a34a);
-      arrowR.position.set(-0.26, 0.12, 0.12);
-      arrowR.scale.set(1, 0.45, 1);
+      arrowR.position.set(-0.29, 0.16, 0.08);
+      arrowR.scale.set(1, 0.42, 1);
       cabin.add(arrowR);
 
       const arrowW = this._makeArrow3D(0xf87171, 0xdc2626);
-      arrowW.position.set(0.26, 0.52, 0.12);
+      arrowW.position.set(0.29, 0.54, 0.08);
       arrowW.rotation.z = Math.PI;
-      arrowW.scale.set(1, 0.38, 1);
+      arrowW.scale.set(1, 0.40, 1);
       cabin.add(arrowW);
 
       rootGroup.add(cabin);
 
-      this._makePartTag(rootGroup, "Daya Normal (R)", -0.88, 1.08, -0.30, 0.85, "#4ade80");
-      this._makePartTag(rootGroup, "Berat Sebenar (W)", 0.88, 1.08, 0.30, 0.72, "#f87171");
+      this._makePartTag(rootGroup, "Daya Normal (R)", -0.88, 1.06, -0.32, 0.85, "#4ade80");
+      this._makePartTag(rootGroup, "Beban 60 kg (W)", 0.88, 1.06, 0.30, 0.74, "#f87171");
 
-      const board = this._makeGlassBoard(rootGroup, 2.22, 0.76, 0, 2.08, 0.04, 1024, 350);
+      const board = this._makeGlassBoard(rootGroup, 2.22, 0.76, 0, 2.06, 0.04, 1024, 350);
       hostEl.object3D.add(rootGroup);
 
-      this._t3 = { cabin, cable, pulley, arrowR, arrowW, board };
+      this._t3 = { cabin, cable, pulley, springGroup, scalePan, scaleLcd, arrowR, arrowW, board };
     },
 
     _redrawTopic3Board: function (calc) {
       if (!this._t3 || !this._t3.board) return;
+      if (this._t3.scaleLcd) {
+        this._t3.scaleLcd.update(`${calc.R.toFixed(1)} N`, `a = ${calc.a >= 0 ? "+" : ""}${calc.a.toFixed(1)} m/s²`);
+      }
       const { cvs, tex } = this._t3.board;
       const ctx = cvs.getContext("2d");
       const W = cvs.width, H = cvs.height;
@@ -1247,26 +1437,24 @@
 
       this._drawBoardShell(
         ctx, W, H,
-        en ? "DIGITAL WEIGHING SCALE & NORMAL FORCE (R)" : "PENIMBANG DIGITAL & DAYA NORMAL (R)",
+        en ? "ELEVATOR SPRING SCALE & NORMAL FORCE (R)" : "PENIMBANG SPRING LIF & DAYA NORMAL (R)",
         en ? stEn : stMs, stBg, stFg
       );
 
-      // Paparan LCD Penimbang Digital di Kiri
       ctx.fillStyle = "#042f2e";
       ctx.beginPath(); ctx.roundRect(38, 84, 420, 175, 14); ctx.fill();
       ctx.strokeStyle = "#10b981"; ctx.lineWidth = 3; ctx.stroke();
 
       ctx.fillStyle = "#6ee7b7"; ctx.font = "bold 20px Segoe UI, sans-serif"; ctx.textAlign = "left";
-      ctx.fillText(en ? "DIGITAL SCALE READING (R):" : "BACAAN PENIMBANG (R):", 62, 118);
-      ctx.fillStyle = "#4ade80"; ctx.font = "bold 62px monospace"; ctx.textAlign = "center";
+      ctx.fillText(en ? "SCALE READING (R):" : "BACAAN PENIMBANG (R):", 62, 118);
+      ctx.fillStyle = "#4ade80"; ctx.font = "bold 60px monospace"; ctx.textAlign = "center";
       ctx.fillText(`${calc.R.toFixed(1)} N`, 248, 178);
-      const feel = calc.R > calc.W + 1 ? (en ? "Feels HEAVIER (R > W)" : "Rasa LEBIH BERAT (R > W)")
-                 : calc.R < calc.W - 1 ? (en ? "Feels LIGHTER (R < W)" : "Rasa LEBIH RINGAN (R < W)")
-                 : (en ? "Normal Weight (R = W)" : "Berat Biasa (R = W)");
-      ctx.fillStyle = "#fde047"; ctx.font = "bold 21px Segoe UI, sans-serif";
+      const feel = calc.R > calc.W + 1 ? (en ? "Feels HEAVIER (R > W)" : "Spring Lebih Mampat (R > W)")
+                 : calc.R < calc.W - 1 ? (en ? "Feels LIGHTER (R < W)" : "Spring Kurang Mampat (R < W)")
+                 : (en ? "Normal Weight (R = W)" : "Berat Sebenar (R = W)");
+      ctx.fillStyle = "#fde047"; ctx.font = "bold 20px Segoe UI, sans-serif";
       ctx.fillText(feel, 248, 232);
 
-      // Perbandingan Bar W vs R di Kanan
       ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
       ctx.beginPath(); ctx.roundRect(485, 84, 500, 175, 14); ctx.fill();
       ctx.strokeStyle = "#334155"; ctx.lineWidth = 2; ctx.stroke();
@@ -1292,98 +1480,119 @@
     },
 
     // =========================================================================
-    // TOPIK 4: ROLLER COASTER LANDASAN KELULI TIUB REALISTIK PBR
+    // TOPIK 4: LANDASAN TENAGA KEABADIAN KELULI BERKEMBAR REALISTIK PBR
     // =========================================================================
     _buildTopic4Scene: function (hostEl) {
       const rootGroup = new THREE.Group();
       const env = this._getStudioEnv();
       this._addStudioLights(rootGroup);
 
-      const railMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.82, roughness: 0.22, envMap: env, envMapIntensity: 1.5 });
-      const spineMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.90, roughness: 0.18, envMap: env, envMapIntensity: 1.4 });
+      const railMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.85, roughness: 0.20, envMap: env, envMapIntensity: 1.5 });
+      const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.94, roughness: 0.14, envMap: env, envMapIntensity: 1.5 });
       const pylonMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.35, envMap: env });
+      const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.20, envMap: env, envMapIntensity: 1.4 });
 
-      this._makeBasePlinth(rootGroup, 2.45, 0.92);
+      this._makeBoltedBench(rootGroup, 2.48, 0.96);
 
-      // Lengkung Spline Lancar Roller Coaster (CatmullRomCurve3)
+      // Lengkung Lancar Berlabuh Kemas di Kedua-dua Hujung Tapak!
       const curvePts = [
         new THREE.Vector3(-1.05, 1.18, 0),
-        new THREE.Vector3(-0.72, 1.05, 0),
-        new THREE.Vector3(-0.35, 0.56, 0),
-        new THREE.Vector3(0.05, 0.24, 0),   // Lembah h = 0 m
-        new THREE.Vector3(0.48, 0.52, 0),
-        new THREE.Vector3(0.78, 0.74, 0),   // Bukit Kedua
-        new THREE.Vector3(1.06, 0.44, 0)
+        new THREE.Vector3(-0.74, 1.08, 0),
+        new THREE.Vector3(-0.38, 0.56, 0),
+        new THREE.Vector3(-0.02, 0.20, 0),  // Lembah h = 0 m
+        new THREE.Vector3(0.42, 0.58, 0),
+        new THREE.Vector3(0.68, 0.74, 0),   // Bukit Kedua
+        new THREE.Vector3(1.06, 0.16, 0)    // Penampan Akhir pada tapak!
       ];
       const curve = new THREE.CatmullRomCurve3(curvePts);
 
-      // Tulang belakang keluli tengah + dua rel tiub kiri/kanan!
-      const spineMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.028, 12, false), spineMat);
-      rootGroup.add(spineMesh);
-
+      rootGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 72, 0.028, 12, false), chromeMat));
       [-0.085, 0.085].forEach((rz) => {
-        const railPts = curvePts.map(pt => new THREE.Vector3(pt.x, pt.y + 0.025, rz));
-        const rCurve = new THREE.CatmullRomCurve3(railPts);
-        rootGroup.add(new THREE.Mesh(new THREE.TubeGeometry(rCurve, 64, 0.016, 10, false), railMat));
+        const rCurve = new THREE.CatmullRomCurve3(curvePts.map(pt => new THREE.Vector3(pt.x, pt.y + 0.024, rz)));
+        rootGroup.add(new THREE.Mesh(new THREE.TubeGeometry(rCurve, 72, 0.015, 10, false), railMat));
       });
 
-      // Tiang Penyangga Keluli & Pengikat Cross-Tie
+      // Tiang Sokongan + Penampan Brek Magnet Akhir
       for (let i = 0; i <= 14; i++) {
-        const u = i / 14;
-        const pt = curve.getPointAt(u);
+        const pt = curve.getPointAt(i / 14);
         const tie = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.19), pylonMat);
         tie.position.set(pt.x, pt.y + 0.01, 0);
         rootGroup.add(tie);
-        if (i % 2 === 0 && pt.y > 0.15) {
-          const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.032, pt.y - 0.04, 14), pylonMat);
-          pylon.position.set(pt.x, (pt.y + 0.04) / 2, 0);
+        if (i % 2 === 0 && pt.y > 0.12) {
+          const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.032, pt.y - 0.06, 14), pylonMat);
+          pylon.position.set(pt.x, (pt.y + 0.06) / 2, 0);
           rootGroup.add(pylon);
         }
       }
+      const endStop = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.24), new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.5 }));
+      endStop.position.set(1.08, 0.14, 0);
+      rootGroup.add(endStop);
 
-      // Gerabak Roller Coaster Aerodinamik
+      // Pembaris Ketinggian Menegak di Menara Kiri ("0..25 m")
+      const rCvs = document.createElement("canvas");
+      rCvs.width = 96; rCvs.height = 320;
+      const rctx = rCvs.getContext("2d");
+      rctx.fillStyle = "#e2e8f0"; rctx.fillRect(0, 0, 96, 320);
+      rctx.fillStyle = "#0f172a"; rctx.strokeStyle = "#0f172a"; rctx.font = "bold 18px monospace";
+      ["25m", "15m", "5m", "0m"].forEach((t, idx) => {
+        const y = 30 + idx * 86;
+        rctx.lineWidth = 3; rctx.beginPath(); rctx.moveTo(0, y); rctx.lineTo(30, y); rctx.stroke();
+        rctx.fillText(t, 36, y + 6);
+      });
+      const heightRuler = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.06, 0.02), new THREE.MeshBasicMaterial({ map: this._makeTex(rCvs) }));
+      heightRuler.position.set(-1.14, 0.62, 0.12);
+      rootGroup.add(heightRuler);
+
+      // Gerbang Sensor Photogate di Lembah ("v = 22.15 m/s")
+      const valleyGate = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.016, 10, 24, Math.PI), chromeMat);
+      valleyGate.position.set(-0.02, 0.22, 0);
+      valleyGate.rotation.y = Math.PI / 2;
+      rootGroup.add(valleyGate);
+
+      // Troli Uji Keluli & Loyang Dengan 4 Roda Bebola Krom
       const cart = new THREE.Group();
-      const cartBody = new THREE.Mesh(
-        new THREE.BoxGeometry(0.28, 0.10, 0.20),
-        new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.65, roughness: 0.25, envMap: env, envMapIntensity: 1.45 })
-      );
-      cartBody.position.y = 0.07;
-      const canopy = new THREE.Mesh(
-        new THREE.BoxGeometry(0.18, 0.07, 0.16),
-        new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.9, roughness: 0.12, envMap: env })
-      );
-      canopy.position.set(-0.01, 0.145, 0);
-      const helm = new THREE.Mesh(new THREE.SphereGeometry(0.042, 16, 14), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.85, roughness: 0.15, envMap: env }));
-      helm.position.set(0.02, 0.18, 0);
-      cart.add(cartBody, canopy, helm);
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.055, 0.18), chromeMat);
+      chassis.position.y = 0.065;
+      const brassCore = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.20, 24), brassMat);
+      brassCore.rotation.z = Math.PI / 2; brassCore.position.y = 0.115;
+      cart.add(chassis, brassCore);
+      [[-0.09, 0.095], [0.09, 0.095], [-0.09, -0.095], [0.09, -0.095]].forEach(([wx, wz]) => {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.024, 16), pylonMat);
+        wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.04, wz);
+        cart.add(wh);
+      });
       const p0 = curve.getPointAt(0);
-      cart.position.set(p0.x, p0.y + 0.03, 0);
+      cart.position.set(p0.x, p0.y + 0.02, 0);
       rootGroup.add(cart);
 
-      // Menara Bar Tenaga Ep (Kuning) & Ek (Hijau) 3D Sebenar
-      const makeMeterPillar = (xPos, colHex, emHex) => {
+      // Tiub Kaca Tenaga Ep & Ek Bersebelahan di Konsol Hadapan
+      const consoleBase = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.20), pylonMat);
+      consoleBase.position.set(-0.02, 0.10, 0.34);
+      rootGroup.add(consoleBase);
+      const makeEnergyTube = (xPos, colHex, emHex) => {
         const shell = new THREE.Mesh(
-          new THREE.BoxGeometry(0.14, 0.56, 0.10),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, transparent: true, opacity: 0.45 })
+          new THREE.CylinderGeometry(0.055, 0.055, 0.56, 20, 1, true),
+          new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.25, envMap: env })
         );
-        shell.position.set(xPos, 0.34, -0.30);
-        rootGroup.add(shell);
+        shell.position.set(xPos, 0.40, 0.34);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.025, 20), chromeMat);
+        cap.position.set(xPos, 0.69, 0.34);
         const fill = new THREE.Mesh(
-          new THREE.BoxGeometry(0.10, 1.0, 0.07),
-          new THREE.MeshStandardMaterial({ color: colHex, emissive: emHex, emissiveIntensity: 0.45, metalness: 0.3 })
+          new THREE.CylinderGeometry(0.042, 0.042, 1.0, 18),
+          new THREE.MeshStandardMaterial({ color: colHex, emissive: emHex, emissiveIntensity: 0.55 })
         );
-        fill.position.set(xPos, 0.30, -0.30);
+        fill.position.set(xPos, 0.34, 0.34);
         fill.scale.y = 0.48;
-        rootGroup.add(fill);
+        rootGroup.add(shell, cap, fill);
         return fill;
       };
-      const barEp = makeMeterPillar(-1.02, 0xf59e0b, 0xd97706);
-      const barEk = makeMeterPillar(0.05, 0x4ade80, 0x16a34a);
+      const barEp = makeEnergyTube(-0.12, 0xf59e0b, 0xd97706);
+      const barEk = makeEnergyTube(0.08, 0x4ade80, 0x16a34a);
 
-      this._makePartTag(rootGroup, "Puncak (Ep Maks)", -0.82, 1.38, -1.02, 1.18, "#fbbf24");
-      this._makePartTag(rootGroup, "Lembah (Ek Maks)", 0.05, 0.96, 0.05, 0.26, "#4ade80");
+      this._makePartTag(rootGroup, "Puncak h=25m (Ep)", -0.78, 1.38, -1.04, 1.18, "#fbbf24");
+      this._makePartTag(rootGroup, "Lembah (Ek Maks)", 0.28, 0.94, -0.02, 0.38, "#4ade80");
 
-      const board = this._makeGlassBoard(rootGroup, 2.24, 0.80, 0, 1.88, 0.03, 1024, 365);
+      const board = this._makeGlassBoard(rootGroup, 2.24, 0.78, 0, 1.88, 0.03, 1024, 355);
       hostEl.object3D.add(rootGroup);
 
       this._t4 = { curve, cart, barEp, barEk, board };
@@ -1405,35 +1614,35 @@
       );
 
       ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
-      ctx.beginPath(); ctx.roundRect(36, 82, 445, 190, 14); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(36, 80, 445, 185, 14); ctx.fill();
       ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 2.5; ctx.stroke();
       ctx.fillStyle = "#fbbf24"; ctx.font = "bold 22px Segoe UI, sans-serif"; ctx.textAlign = "center";
-      ctx.fillText(en ? `AT PEAK (h = ${calc.h} m)` : `DI PUNCAK (h = ${calc.h} m)`, 258, 118);
-      ctx.fillStyle = "#f8fafc"; ctx.font = "bold 36px monospace";
-      ctx.fillText(`Ep = ${calc.EpMax.toFixed(1)} kJ`, 258, 174);
+      ctx.fillText(en ? `AT PEAK (h = ${calc.h} m)` : `DI PUNCAK (h = ${calc.h} m)`, 258, 114);
+      ctx.fillStyle = "#f8fafc"; ctx.font = "bold 35px monospace";
+      ctx.fillText(`Ep = ${calc.EpMax.toFixed(1)} kJ`, 258, 170);
       ctx.fillStyle = "#94a3b8"; ctx.font = "bold 19px monospace";
-      ctx.fillText(`mgh = 500 × 9.81 × ${calc.h}`, 258, 224);
+      ctx.fillText(`mgh = 500 × 9.81 × ${calc.h}`, 258, 220);
 
       ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
-      ctx.beginPath(); ctx.roundRect(540, 82, 445, 190, 14); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(540, 80, 445, 185, 14); ctx.fill();
       ctx.strokeStyle = "#10b981"; ctx.lineWidth = 2.5; ctx.stroke();
       ctx.fillStyle = "#4ade80"; ctx.font = "bold 22px Segoe UI, sans-serif";
-      ctx.fillText(en ? "AT VALLEY (h = 0 m)" : "DI LEMBAH (h = 0 m)", 762, 118);
-      ctx.fillStyle = "#4ade80"; ctx.font = "bold 36px monospace";
-      ctx.fillText(`v = ${calc.vMax.toFixed(2)} m/s`, 762, 174);
+      ctx.fillText(en ? "AT VALLEY (h = 0 m)" : "DI LEMBAH (h = 0 m)", 762, 114);
+      ctx.fillStyle = "#4ade80"; ctx.font = "bold 35px monospace";
+      ctx.fillText(`v = ${calc.vMax.toFixed(2)} m/s`, 762, 170);
       ctx.fillStyle = "#94a3b8"; ctx.font = "bold 19px monospace";
-      ctx.fillText(`v_maks = √(2gh${calc.fric > 0 ? " × 0.82" : ""})`, 762, 224);
+      ctx.fillText(`v_maks = √(2gh${calc.fric > 0 ? " × 0.82" : ""})`, 762, 220);
 
       ctx.fillStyle = "#38bdf8"; ctx.font = "bold 28px Segoe UI, sans-serif";
-      ctx.fillText("⇄", 510, 174);
+      ctx.fillText("⇄", 510, 170);
 
-      ctx.fillStyle = "#fde047"; ctx.font = "bold 23px monospace";
-      ctx.fillText(`mgh = ½mv²   ⇒   Ep Maks (${calc.EpMax.toFixed(1)} kJ) ➔ Ek Maks`, W / 2, 318);
+      ctx.fillStyle = "#fde047"; ctx.font = "bold 22px monospace";
+      ctx.fillText(`mgh = ½mv²   ⇒   Ep Maks (${calc.EpMax.toFixed(1)} kJ) ➔ Ek Maks`, W / 2, 312);
       tex.needsUpdate = true;
     },
 
     // =========================================================================
-    // TOPIK 5: JEK HIDRAULIK PRINSIP PASCAL REALISTIK PBR
+    // TOPIK 5: MESIN HIDRAULIK TIE-ROD & TOLOK TEKANAN BOURDON REALISTIK PBR
     // =========================================================================
     _buildTopic5Scene: function (hostEl) {
       const rootGroup = new THREE.Group();
@@ -1444,58 +1653,79 @@
       const steelMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.30, envMap: env, envMapIntensity: 1.3 });
       const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.20, envMap: env, envMapIntensity: 1.4 });
       const rubberMat = new THREE.MeshStandardMaterial({ color: 0x090d16, metalness: 0.1, roughness: 0.8 });
-      const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.12, roughness: 0.08, transparent: true, opacity: 0.24, envMap: env, side: THREE.DoubleSide });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, metalness: 0.12, roughness: 0.08, transparent: true, opacity: 0.22, depthWrite: false, envMap: env, side: THREE.DoubleSide });
       const oilMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.25, metalness: 0.2, roughness: 0.18, transparent: true, opacity: 0.78, envMap: env });
 
-      this._makeBasePlinth(rootGroup, 2.38, 1.05);
+      this._makeBoltedBench(rootGroup, 2.42, 1.10);
 
-      // Paip Sambungan Tekanan Tinggi Bawah + Kolar Loyang Heksagon
-      const pipe = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.12, 0.22), oilMat);
-      pipe.position.set(-0.05, 0.13, 0);
+      // Paip Tekanan Tinggi + Blok Manifold T Tengah + Nat Heksagon Loyang
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.24, 24), oilMat);
+      pipe.rotation.z = Math.PI / 2; pipe.position.set(-0.05, 0.13, 0);
       rootGroup.add(pipe);
-      [-0.36, 0.22].forEach((fx) => {
-        const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 6), brassMat);
+      [-0.36, 0.14].forEach((fx) => {
+        const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.07, 6), brassMat);
         nut.rotation.z = Math.PI / 2; nut.position.set(fx, 0.13, 0);
         rootGroup.add(nut);
       });
 
-      // Silinder Kiri (A1) & Silinder Kanan (A2) Berkeratan Kaca Borosilikat
-      const buildCylinderAssy = (cx, rad, h) => {
-        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, h, 32, 1, true), glassMat);
-        cyl.position.set(cx, 0.15 + h / 2, 0);
-        rootGroup.add(cyl);
-        const topRim = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.018, 12, 32), chromeMat);
-        topRim.rotation.x = Math.PI / 2; topRim.position.set(cx, 0.15 + h, 0);
-        const botFlange = new THREE.Mesh(new THREE.CylinderGeometry(rad + 0.05, rad + 0.06, 0.05, 28), steelMat);
-        botFlange.position.set(cx, 0.11, 0);
-        rootGroup.add(topRim, botFlange);
-      };
-      buildCylinderAssy(-0.65, 0.20, 0.88);
-      buildCylinderAssy(0.55, 0.44, 0.88);
+      // Tolok Tekanan Bourdon Sebenar di Tengah Manifold!
+      const teeBlock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), brassMat);
+      teeBlock.position.set(-0.11, 0.13, 0);
+      const gaugeStem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 16), brassMat);
+      gaugeStem.position.set(-0.11, 0.28, 0);
+      const pressureGauge = this._makeDialGauge(0.16, "TEKANAN", "kPa", 50);
+      pressureGauge.group.position.set(-0.11, 0.50, 0.04);
+      rootGroup.add(teeBlock, gaugeStem, pressureGauge.group);
 
-      // Bendalir Minyak Dinamik (skala Y tanpa membina semula geometri)
+      // Silinder Hidraulik Tie-Rod Industri (4 Batang Tie-Rod Krom + Pembaris Anjakan)
+      const buildTieRodCylinder = (cx, rad, h) => {
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, h, 32, 1, true), glassMat);
+        cyl.position.set(cx, 0.14 + h / 2, 0);
+        const capBot = new THREE.Mesh(new THREE.BoxGeometry(rad * 2 + 0.12, 0.05, rad * 2 + 0.12), steelMat);
+        capBot.position.set(cx, 0.11, 0);
+        const capTop = new THREE.Mesh(new THREE.BoxGeometry(rad * 2 + 0.12, 0.04, rad * 2 + 0.12), steelMat);
+        capTop.position.set(cx, 0.14 + h, 0);
+        // Lubang tengah pada capTop dengan gelang pengedap
+        const gland = new THREE.Mesh(new THREE.CylinderGeometry(rad * 0.45, rad * 0.45, 0.06, 24), brassMat);
+        gland.position.set(cx, 0.15 + h, 0);
+        rootGroup.add(cyl, capBot, capTop, gland);
+
+        const off = rad + 0.025;
+        [[-off, -off], [off, -off], [-off, off], [off, off]].forEach(([tx, tz]) => {
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, h + 0.08, 12), chromeMat);
+          rod.position.set(cx + tx, 0.14 + h / 2, tz);
+          const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.025, 6), brassMat);
+          nut.position.set(cx + tx, 0.17 + h, tz);
+          rootGroup.add(rod, nut);
+        });
+      };
+      buildTieRodCylinder(-0.65, 0.20, 0.86);
+      buildTieRodCylinder(0.55, 0.44, 0.86);
+
       const oilL = new THREE.Mesh(new THREE.CylinderGeometry(0.184, 0.184, 1.0, 28), oilMat);
       oilL.position.set(-0.65, 0.49, 0); oilL.scale.y = 0.68;
       const oilR = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.0, 32), oilMat);
       oilR.position.set(0.55, 0.35, 0); oilR.scale.y = 0.40;
       rootGroup.add(oilL, oilR);
 
-      // Kumpulan Omboh Kecil (A1) + Meter Tekanan Dial
+      // Kumpulan Omboh Kecil A1 + Tuil Pam Bengkel
       const pSmall = new THREE.Group();
       pSmall.position.set(-0.65, 0.85, 0);
       const discS = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.055, 28), chromeMat);
       const oRingS = new THREE.Mesh(new THREE.TorusGeometry(0.176, 0.012, 10, 28), rubberMat);
       oRingS.rotation.x = Math.PI / 2;
-      const rodS = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.26, 20), chromeMat);
+      const rodS = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.26, 20), chromeMat);
       rodS.position.y = 0.14;
-      const padS = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 24), brassMat);
+      const padS = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.04, 24), brassMat);
       padS.position.y = 0.28;
+      const leverArm = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.028, 0.03), steelMat);
+      leverArm.position.set(-0.14, 0.30, 0); leverArm.rotation.z = 0.15;
       const arrowF1 = this._makeArrow3D(0xfde047, 0xeab308);
-      arrowF1.rotation.z = Math.PI; arrowF1.scale.set(1, 0.34, 1); arrowF1.position.y = 0.72;
-      pSmall.add(discS, oRingS, rodS, padS, arrowF1);
+      arrowF1.rotation.z = Math.PI; arrowF1.scale.set(1, 0.32, 1); arrowF1.position.y = 0.70;
+      pSmall.add(discS, oRingS, rodS, padS, leverArm, arrowF1);
       rootGroup.add(pSmall);
 
-      // Kumpulan Omboh Besar (A2) + Platform + Kereta Sedan Realistik
+      // Kumpulan Omboh Besar A2 + Platform Keluli + Kereta Coupe
       const pLarge = new THREE.Group();
       pLarge.position.set(0.55, 0.58, 0);
       const discL = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.41, 0.06, 32), chromeMat);
@@ -1503,37 +1733,40 @@
       oRingL.rotation.x = Math.PI / 2;
       const rodL = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.26, 24), chromeMat);
       rodL.position.y = 0.14;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.055, 0.56), steelMat);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.055, 0.56), steelMat);
       deck.position.y = 0.29;
-      const deckTrim = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.02, 0.58), new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.5 }));
+      const deckTrim = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.02, 0.58), new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.5 }));
       deckTrim.position.y = 0.27;
-      const carObj = this._createSedanMesh(0xdc2626, 0.95);
+      const carObj = this._createSedanMesh(0xdc2626, 0.90);
       carObj.group.position.set(0, 0.32, 0);
       const arrowF2 = this._makeArrow3D(0x4ade80, 0x16a34a);
-      arrowF2.scale.set(1, 0.36, 1); arrowF2.position.set(0, 0.72, 0);
+      arrowF2.scale.set(1, 0.34, 1); arrowF2.position.set(0, 0.70, 0);
       pLarge.add(discL, oRingL, rodL, deck, deckTrim, carObj.group, arrowF2);
       rootGroup.add(pLarge);
 
-      // Zarah Aliran Tekanan Bendalir
       const particleMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
-      const particleGeo = new THREE.SphereGeometry(0.030, 12, 10);
+      const particleGeo = new THREE.SphereGeometry(0.028, 12, 10);
       for (let i = 0; i < 10; i++) {
         const m = new THREE.Mesh(particleGeo, particleMat);
         rootGroup.add(m);
         this.particles.push({ mesh: m, phase: i / 10 });
       }
 
-      this._makePartTag(rootGroup, "Omboh Kecil A₁", -0.82, 1.34, -0.65, 1.08, "#fde047");
+      this._makePartTag(rootGroup, "Omboh Kecil A₁", -0.82, 1.36, -0.65, 1.12, "#fde047");
+      this._makePartTag(rootGroup, "Tolok Tekanan", -0.11, 0.90, -0.11, 0.66, "#38bdf8");
       this._makePartTag(rootGroup, "Omboh Besar A₂", 0.96, 1.38, 0.85, 0.95, "#4ade80");
 
       const board = this._makeGlassBoard(rootGroup, 2.24, 0.76, 0, 1.98, 0.04, 1024, 350);
       hostEl.object3D.add(rootGroup);
 
-      this._t5 = { oilL, oilR, pSmall, pLarge, board };
+      this._t5 = { oilL, oilR, pSmall, pLarge, pressureGauge, board };
     },
 
     _redrawTopic5Board: function (calc) {
       if (!this._t5 || !this._t5.board) return;
+      if (this._t5.pressureGauge) {
+        this._t5.pressureGauge.setFraction(Math.min(1, calc.pressure / 50000));
+      }
       const { cvs, tex } = this._t5.board;
       const ctx = cvs.getContext("2d");
       const W = cvs.width, H = cvs.height;
@@ -1583,7 +1816,7 @@
     },
 
     // =========================================================================
-    // TOPIK 6: KALORIMETRI & PEMINDAHAN HABA REALISTIK PBR
+    // TOPIK 6: KALORIMETER KUPRUM KERATAN & TERMOKOPEL DIGITAL REALISTIK PBR
     // =========================================================================
     _buildTopic6Scene: function (hostEl) {
       const rootGroup = new THREE.Group();
@@ -1592,97 +1825,100 @@
 
       const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.94, roughness: 0.14, envMap: env, envMapIntensity: 1.5 });
       const standMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.35, envMap: env });
+      const copperMat = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.88, roughness: 0.22, envMap: env, envMapIntensity: 1.45, side: THREE.DoubleSide });
+      const foamMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.90, metalness: 0.05, side: THREE.DoubleSide });
 
-      this._makeBasePlinth(rootGroup, 2.25, 1.05);
+      this._makeBoltedBench(rootGroup, 2.34, 1.10);
 
-      // Kaki Retort Keluli & Lengan Penggantung Blok Logam
-      const retortRod = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.48, 20), chromeMat);
-      retortRod.position.set(-0.82, 0.80, -0.15);
-      const retortArm = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.72, 16), chromeMat);
-      retortArm.rotation.z = Math.PI / 2; retortArm.position.set(-0.48, 1.48, -0.15);
+      // Kaki Retort Keluli + Pengapit Skru Loyang
+      const retortRod = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 1.44, 20), chromeMat);
+      retortRod.position.set(-0.84, 0.78, -0.14);
+      const retortArm = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.72, 16), chromeMat);
+      retortArm.rotation.z = Math.PI / 2; retortArm.position.set(-0.50, 1.44, -0.14);
       const bossClamp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.10, 0.11), standMat);
-      bossClamp.position.set(-0.82, 1.48, -0.15);
+      bossClamp.position.set(-0.84, 1.44, -0.14);
       rootGroup.add(retortRod, retortArm, bossClamp);
 
-      // Bikar Kaca Borosilikat Bersenggat (Tekstur ml)
-      const bkCvs = document.createElement("canvas");
-      bkCvs.width = 512; bkCvs.height = 256;
-      const bctx = bkCvs.getContext("2d");
-      bctx.clearRect(0, 0, 512, 256);
-      bctx.fillStyle = "rgba(186, 230, 253, 0.20)";
-      bctx.fillRect(0, 0, 512, 256);
-      bctx.strokeStyle = "rgba(255,255,255,0.85)";
-      bctx.fillStyle = "rgba(255,255,255,0.92)";
-      bctx.font = "bold 20px monospace";
-      bctx.textAlign = "left";
-      [800, 600, 400, 200].forEach((ml, i) => {
-        const y = 42 + i * 52;
-        bctx.lineWidth = 3;
-        bctx.beginPath(); bctx.moveTo(220, y); bctx.lineTo(270, y); bctx.stroke();
-        bctx.fillText(`${ml} ml`, 278, y + 6);
-      });
-      const beakerTex = this._makeTex(bkCvs);
+      // Jaket Luar Kalorimeter Kuprum Keratan 230° + Lapisan Penebat Haba Putih!
+      const calX = -0.16;
+      const jacket = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.49, 0.49, 0.82, 36, 1, true, Math.PI * 0.42, Math.PI * 1.16),
+        copperMat
+      );
+      jacket.position.set(calX, 0.48, 0);
+      const foamWall = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.46, 0.46, 0.80, 36, 1, true, Math.PI * 0.42, Math.PI * 1.16),
+        foamMat
+      );
+      foamWall.position.set(calX, 0.48, 0);
+      const jacketBase = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.52, 0.06, 36), copperMat);
+      jacketBase.position.set(calX, 0.09, 0);
+      rootGroup.add(jacket, foamWall, jacketBase);
+
+      // Bikar Dalam Borosilikat Bersenggat ml + Air Biru Jelas (0.8 kg)
       const beaker = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.46, 0.46, 0.88, 36, 1, true),
-        new THREE.MeshStandardMaterial({ map: beakerTex, transparent: true, opacity: 0.72, roughness: 0.08, metalness: 0.18, envMap: env, side: THREE.FrontSide })
+        new THREE.CylinderGeometry(0.41, 0.41, 0.82, 36, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.26, depthWrite: false, roughness: 0.08, metalness: 0.18, envMap: env, side: THREE.DoubleSide })
       );
-      beaker.position.set(-0.14, 0.50, 0);
-      beaker.rotation.y = 0;
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.465, 0.018, 12, 36), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.7, roughness: 0.1, envMap: env }));
-      rim.rotation.x = Math.PI / 2; rim.position.set(-0.14, 0.94, 0);
-      rootGroup.add(beaker, rim);
-
-      // Air 0.8 kg Di Dalam Bikar
+      beaker.position.set(calX, 0.51, 0);
+      beaker.renderOrder = 3;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.415, 0.016, 12, 36), chromeMat);
+      rim.rotation.x = Math.PI / 2; rim.position.set(calX, 0.92, 0);
       const water = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.435, 0.435, 0.60, 32),
-        new THREE.MeshStandardMaterial({ color: 0x0284c7, transparent: true, opacity: 0.62, roughness: 0.12, metalness: 0.15, envMap: env })
+        new THREE.CylinderGeometry(0.39, 0.39, 0.56, 32),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, transparent: true, opacity: 0.68, depthWrite: false, roughness: 0.12, metalness: 0.18, envMap: env })
       );
-      water.position.set(-0.14, 0.36, 0);
-      rootGroup.add(water);
+      water.position.set(calX, 0.38, 0);
+      water.renderOrder = 2;
+      rootGroup.add(beaker, rim, water);
 
-      // Kumpulan Blok Logam Panas + Dawai Penggantung
+      // Silinder Jisim Ujian Logam Terlarik (LatheGeometry + Gelang Penggantung)
       const blkGrp = new THREE.Group();
-      blkGrp.position.set(-0.14, 1.18, 0);
-      const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.44, 12), chromeMat);
-      wire.position.y = 0.25;
+      blkGrp.position.set(calX, 1.16, 0);
+      const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.36, 12), chromeMat);
+      wire.position.y = 0.24;
+      const eyeHook = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.008, 8, 20), chromeMat);
+      eyeHook.position.y = 0.12;
       const blkMat = new THREE.MeshStandardMaterial({
-        color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.85, metalness: 0.65, roughness: 0.28, envMap: env, envMapIntensity: 1.3
+        color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.85, metalness: 0.72, roughness: 0.24, envMap: env, envMapIntensity: 1.4
       });
-      const blkMesh = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.24, 0.30), blkMat);
-      blkGrp.add(wire, blkMesh);
+      const blkMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.22, 28), blkMat);
+      blkGrp.add(wire, eyeHook, blkMesh);
       rootGroup.add(blkGrp);
 
-      // Termometer Makmal Kaca Berskala °C Sebenar
+      // Termometer Merkuri Kaca + Konsol Termokopel Digital Makmal
       const thGroup = new THREE.Group();
-      thGroup.position.set(0.60, 0.10, 0);
-      const thCvs = document.createElement("canvas");
-      thCvs.width = 128; thCvs.height = 512;
-      const thctx = thCvs.getContext("2d");
-      thctx.fillStyle = "rgba(248, 250, 252, 0.88)";
-      thctx.fillRect(0, 0, 128, 512);
-      thctx.strokeStyle = "#0f172a"; thctx.fillStyle = "#0f172a";
-      thctx.font = "bold 20px monospace"; thctx.textAlign = "left";
-      for (let t = 0; t <= 5; t++) {
-        const ty = 460 - t * 80;
-        thctx.lineWidth = 3;
-        thctx.beginPath(); thctx.moveTo(20, ty); thctx.lineTo(54, ty); thctx.stroke();
-        thctx.fillText(`${t * 20}°`, 58, ty + 6);
-      }
+      thGroup.position.set(0.48, 0.10, 0);
       const stem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.048, 0.048, 0.96, 24),
-        new THREE.MeshStandardMaterial({ map: this._makeTex(thCvs), transparent: true, opacity: 0.68, roughness: 0.1, envMap: env })
+        new THREE.CylinderGeometry(0.040, 0.040, 0.88, 24),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.55, roughness: 0.1, envMap: env })
       );
-      stem.position.y = 0.56;
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 24, 20), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.45, roughness: 0.15, envMap: env }));
+      stem.position.y = 0.52;
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.072, 24, 20), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.45, envMap: env }));
       bulb.position.y = 0.07;
-      const merc = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.0, 16), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.6 }));
-      merc.position.y = 0.25; merc.scale.y = 0.28;
+      const merc = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 1.0, 16), new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.65 }));
+      merc.position.y = 0.24; merc.scale.y = 0.28;
       thGroup.add(stem, bulb, merc);
       rootGroup.add(thGroup);
 
-      // Zarah Pemindahan Tenaga Haba (Oranges)
+      // Konsol Termokopel Digital di Sebelah Kanan Kalorimeter
+      const tempLcd = this._makeDigitalLcd(0.46, 0.22, "TERMOKOPEL AIR", "#38bdf8");
+      tempLcd.group.position.set(0.78, 0.28, 0.12);
+      tempLcd.group.rotation.y = -0.18;
+      tempLcd.update("25.0 °C", "Sedia ukur");
+      rootGroup.add(tempLcd.group);
+
+      // Wayar Kuar Termokopel keluli melengkung dari konsol masuk ke air
+      const probeCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.60, 0.34, 0.10),
+        new THREE.Vector3(0.32, 0.96, 0.04),
+        new THREE.Vector3(0.06, 0.94, 0.0),
+        new THREE.Vector3(0.06, 0.45, 0.0)
+      ]);
+      rootGroup.add(new THREE.Mesh(new THREE.TubeGeometry(probeCurve, 28, 0.011, 8, false), chromeMat));
+
       const hMat = new THREE.MeshBasicMaterial({ color: 0xfb923c });
-      const hGeo = new THREE.SphereGeometry(0.028, 12, 10);
+      const hGeo = new THREE.SphereGeometry(0.026, 12, 10);
       for (let i = 0; i < 10; i++) {
         const m = new THREE.Mesh(hGeo, hMat);
         m.visible = false;
@@ -1690,18 +1926,22 @@
         this.particles.push({ mesh: m, angle: (i / 10) * Math.PI * 2, phase: (i % 5) / 5 });
       }
 
-      this._makePartTag(rootGroup, "Blok Panas", -0.80, 1.15, -0.29, 1.15, "#fca5a5");
-      this._makePartTag(rootGroup, "Air 0.8 kg", -0.78, 0.50, -0.56, 0.42, "#38bdf8");
-      this._makePartTag(rootGroup, "Termometer", 0.92, 0.88, 0.65, 0.72, "#f87171");
+      this._makePartTag(rootGroup, "Blok 0.5 kg", -0.78, 1.15, -0.31, 1.14, "#fca5a5");
+      this._makePartTag(rootGroup, "Kalorimeter Kuprum", -0.82, 0.48, -0.58, 0.44, "#fbbf24");
+      this._makePartTag(rootGroup, "Termokopel", 0.78, 0.66, 0.72, 0.42, "#38bdf8");
 
       const board = this._makeGlassBoard(rootGroup, 2.24, 0.78, 0, 1.88, 0.04, 1024, 355);
       hostEl.object3D.add(rootGroup);
 
-      this._t6 = { blkGrp, blkMat, merc, board };
+      this._t6 = { blkGrp, blkMat, merc, tempLcd, board };
     },
 
     _redrawTopic6Board: function (calc) {
       if (!this._t6 || !this._t6.board) return;
+      if (this._t6.tempLcd) {
+        const showT = this.isActive ? calc.Tf : calc.Tw;
+        this._t6.tempLcd.update(`${showT.toFixed(1)} °C`, this.isActive ? "Seimbang (T_f)" : "Suhu Awal Air");
+      }
       const { cvs, tex } = this._t6.board;
       const ctx = cvs.getContext("2d");
       const W = cvs.width, H = cvs.height;
@@ -1715,7 +1955,6 @@
         this.isActive ? "#6ee7b7" : "#fdba74"
       );
 
-      // Graf Suhu vs Masa di Kiri
       const gx = 78, gy = 84, gw = 430, gh = 178;
       ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
       ctx.beginPath(); ctx.roundRect(gx - 38, gy - 8, gw + 58, gh + 36, 12); ctx.fill();
@@ -1728,16 +1967,13 @@
       ctx.strokeStyle = "#64748b"; ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.moveTo(gx, gy + 8); ctx.lineTo(gx, yBot); ctx.lineTo(gx + gw, yBot); ctx.stroke();
 
-      // Garisan putus-putus Tf
       ctx.setLineDash([6, 6]); ctx.strokeStyle = "#4ade80";
       ctx.beginPath(); ctx.moveTo(gx, yEq); ctx.lineTo(gx + gw - 10, yEq); ctx.stroke();
       ctx.setLineDash([]);
 
-      // Lengkung Blok Panas turun ke Tf
       ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(gx + 6, yBlk); ctx.quadraticCurveTo(gx + 140, yEq - 14, gx + gw - 14, yEq); ctx.stroke();
 
-      // Lengkung Air naik ke Tf
       ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 4;
       ctx.beginPath(); ctx.moveTo(gx + 6, yWat); ctx.quadraticCurveTo(gx + 140, yEq + 8, gx + gw - 14, yEq); ctx.stroke();
 
@@ -1748,7 +1984,6 @@
       ctx.fillStyle = "#4ade80"; ctx.textAlign = "right";
       ctx.fillText(`T_f = ${calc.Tf.toFixed(1)} °C`, gx + gw - 16, yEq - 10);
 
-      // Panel pengiraan kanan
       ctx.fillStyle = "rgba(15, 23, 42, 0.90)";
       ctx.beginPath(); ctx.roundRect(545, 76, 444, 204, 14); ctx.fill();
       ctx.strokeStyle = "#fb923c"; ctx.lineWidth = 2.5; ctx.stroke();
@@ -1827,37 +2062,48 @@
           this._t1.clampRing.visible = p > 0.90;
         } else if (id === 2 && this._t2) {
           const frac = Math.min(1, this.sliderVal / 35);
-          const stopX = -0.25 + frac * 1.15;
-          this._t2.gateGroup.position.x = stopX;
-          const travel = -0.92 + p * (stopX - (-0.92) - 0.36);
+          const stopX = -0.15 + frac * 1.05;
+          this._t2.stopGate.position.x = stopX;
+          const startX = -0.88;
+          const travel = startX + p * (stopX - startX - 0.14);
           this._t2.carObj.group.position.x = travel;
-          const w = Math.max(0.02, travel - (-0.92));
+          const w = Math.max(0.02, travel - startX);
           this._t2.skidGroup.scale.x = w;
-          this._t2.skidGroup.position.x = -0.92 + w / 2 - 0.14;
-          this._t2.carObj.brakeMat.emissiveIntensity = this.isActive ? 1.0 : 0.18;
+          this._t2.skidGroup.position.x = startX + w / 2 - 0.10;
+          const span = Math.max(0.2, stopX - startX);
+          this._t2.dimBeam.scale.y = span;
+          this._t2.dimBeam.position.x = (startX + stopX) / 2;
+          this._t2.carObj.brakeMat.emissiveIntensity = this.isActive ? 1.0 : 0.25;
+          this._t2.carObj.rotorMat.emissiveIntensity = (this.isActive && p > 0.05 && p < 0.96) ? 1.1 : 0.0;
           this._t2.carObj.wheels.forEach(wh => { wh.rotation.z = -travel * 9.0; });
+          const curVel = this.isActive ? this.sliderVal * Math.max(0, 1 - p) : this.sliderVal;
+          this._t2.speedo.setFraction(curVel / 40);
         } else if (id === 3 && this._t3) {
           const a = this.isActive ? this.sliderVal : 0;
-          const cy = 0.45 + Math.sin(this.animTime * 1.5) * (a !== 0 ? 0.26 * Math.sign(a) : 0);
-          const clampedY = Math.max(0.20, Math.min(0.72, cy));
+          const cy = 0.45 + Math.sin(this.animTime * 1.5) * (a !== 0 ? 0.24 * Math.sign(a) : 0);
+          const clampedY = Math.max(0.22, Math.min(0.70, cy));
           this._t3.cabin.position.y = clampedY;
-          const cLen = Math.max(0.12, 1.52 - (clampedY + 0.76));
+          const cLen = Math.max(0.10, 1.51 - (clampedY + 0.78));
           this._t3.cable.scale.y = cLen;
-          this._t3.cable.position.y = clampedY + 0.76 + cLen / 2;
+          this._t3.cable.position.y = clampedY + 0.78 + cLen / 2;
           this._t3.pulley.rotation.z = clampedY * 6.0;
-          this._t3.arrowR.scale.y = Math.max(0.18, 0.45 + a * 0.055);
+          // Mampatan fizikal spring penimbang & ketinggian dulang pemberat ikut daya normal R
+          const comp = Math.max(0.55, Math.min(1.25, 1.0 - a * 0.08));
+          this._t3.springGroup.scale.y = comp;
+          this._t3.scalePan.position.y = 0.07 + 0.12 * comp;
+          this._t3.arrowR.scale.y = Math.max(0.18, 0.42 + a * 0.055);
         } else if (id === 4 && this._t4) {
-          const s = this.isActive ? ((this.animTime * 0.32) % 1) : 0;
+          const s = this.isActive ? ((this.animTime * 0.30) % 1) : 0;
           const pt = this._t4.curve.getPointAt(s);
           const tan = this._t4.curve.getTangentAt(s);
-          this._t4.cart.position.set(pt.x, pt.y + 0.03, 0);
+          this._t4.cart.position.set(pt.x, pt.y + 0.02, 0);
           this._t4.cart.rotation.z = Math.atan2(tan.y, tan.x);
-          const hNorm = Math.max(0.06, Math.min(1, (pt.y - 0.22) / 0.96));
-          const kNorm = Math.max(0.06, 1.0 - hNorm * 0.90);
-          this._t4.barEp.scale.y = hNorm * 0.50;
-          this._t4.barEp.position.y = 0.08 + (hNorm * 0.50) / 2;
-          this._t4.barEk.scale.y = kNorm * 0.50;
-          this._t4.barEk.position.y = 0.08 + (kNorm * 0.50) / 2;
+          const hNorm = Math.max(0.06, Math.min(1, (pt.y - 0.18) / 1.0));
+          const kNorm = Math.max(0.06, 1.0 - hNorm * 0.92);
+          this._t4.barEp.scale.y = hNorm * 0.52;
+          this._t4.barEp.position.y = 0.13 + (hNorm * 0.52) / 2;
+          this._t4.barEk.scale.y = kNorm * 0.52;
+          this._t4.barEk.position.y = 0.13 + (kNorm * 0.52) / 2;
         } else if (id === 5 && this._t5) {
           const oilLH = 0.68 - 0.30 * p;
           const oilRH = 0.40 + 0.22 * p;
@@ -1870,15 +2116,15 @@
           this.particles.forEach((pt) => {
             pt.phase = (pt.phase + dt * spd) % 1;
             const t = pt.phase;
-            let x = 0, y = 0.15, z = 0;
-            if (t < 0.25) { x = -0.65; y = (0.15 + oilLH) - (t / 0.25) * (oilLH - 0.04); z = 0.05; }
-            else if (t < 0.75) { const k = (t - 0.25) / 0.50; x = -0.65 + k * 1.20; y = 0.14; z = 0.06 * Math.sin(k * Math.PI); }
-            else { x = 0.55; y = 0.14 + ((t - 0.75) / 0.25) * (oilRH - 0.04); z = 0.05; }
+            let x = 0, y = 0.14, z = 0;
+            if (t < 0.25) { x = -0.65; y = (0.15 + oilLH) - (t / 0.25) * (oilLH - 0.04); z = 0.04; }
+            else if (t < 0.75) { const k = (t - 0.25) / 0.50; x = -0.65 + k * 1.20; y = 0.13; z = 0.05 * Math.sin(k * Math.PI); }
+            else { x = 0.55; y = 0.13 + ((t - 0.75) / 0.25) * (oilRH - 0.04); z = 0.04; }
             pt.mesh.position.set(x, y, z);
           });
         } else if (id === 6 && this._t6) {
-          this._t6.blkGrp.position.y = 1.18 - p * 0.84;
-          const mh = 0.28 + p * 0.52;
+          this._t6.blkGrp.position.y = 1.16 - p * 0.80;
+          const mh = 0.26 + p * 0.48;
           this._t6.merc.scale.y = mh;
           this._t6.merc.position.y = 0.09 + mh / 2;
           this._t6.blkMat.color.setRGB(0.94 - p * 0.48, 0.26 + p * 0.24, 0.26 + p * 0.30);
@@ -1886,10 +2132,10 @@
 
           this.particles.forEach((pt) => {
             pt.phase = (pt.phase + dt * (this.isActive ? 0.7 : 0.15)) % 1;
-            const r = 0.15 + pt.phase * 0.26 * (0.2 + p);
-            const x = -0.14 + Math.cos(pt.angle) * r;
+            const r = 0.15 + pt.phase * 0.23 * (0.2 + p);
+            const x = -0.16 + Math.cos(pt.angle) * r;
             const z = Math.sin(pt.angle) * r;
-            const y = 0.36 + Math.sin(pt.phase * Math.PI) * 0.22;
+            const y = 0.38 + Math.sin(pt.phase * Math.PI) * 0.20;
             pt.mesh.visible = p > 0.2;
             pt.mesh.position.set(x, y, z);
           });
