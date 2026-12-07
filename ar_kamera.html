@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="data:," />
+  <title>Kamera WebAR — Jek Hidraulik Prinsip Pascal (DBS10072 Topik 5)</title>
+  <script src="./libs/aframe.min.js"></script>
+  <script src="./libs/aframe-ar.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    html, body { margin: 0; padding: 0; overflow: hidden; width: 100%; height: 100%; background: #000; }
+
+    /* Top HUD Bar */
+    .hud-top {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 9999;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      pointer-events: none;
+    }
+    .hud-top > * { pointer-events: auto; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(10, 37, 64, 0.88); backdrop-filter: blur(8px);
+      color: #fff; padding: 7px 12px; border-radius: 999px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-size: 12px; font-weight: 700; text-decoration: none;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    }
+    .status-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: #f59e0b;
+      box-shadow: 0 0 8px #f59e0b; transition: background 0.25s;
+    }
+    .status-found .status-dot { background: #10b981; box-shadow: 0 0 10px #10b981; }
+    .status-found { border-color: rgba(16, 185, 129, 0.7); background: rgba(6, 78, 59, 0.9); }
+    .status-pinned { border-color: rgba(56, 189, 248, 0.85); background: rgba(2, 132, 199, 0.9); }
+
+    .btn-sm {
+      background: rgba(15, 23, 42, 0.88); color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.4);
+      padding: 6px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .btn-sm:hover { background: #0f172a; color: #38bdf8; }
+    .btn-sm.pinned { background: #0284c7; color: #fff; border-color: #7dd3fc; }
+
+    /* File protocol warning modal */
+    #fileWarnBanner {
+      display: none; position: fixed; inset: 0; z-index: 10000;
+      background: rgba(10, 37, 64, 0.96); color: #fff;
+      padding: 24px; text-align: center; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+    }
+
+    /* Bottom Control HUD */
+    .hud-bottom {
+      position: fixed; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); left: 10px; right: 10px; z-index: 9999;
+      background: rgba(10, 37, 64, 0.90); backdrop-filter: blur(10px);
+      border: 1px solid rgba(16, 185, 129, 0.45); border-radius: 14px;
+      padding: 8px 12px; color: #fff; max-width: 660px; margin: 0 auto;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    }
+
+    .hud-metrics {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      margin-bottom: 6px; text-align: center;
+    }
+    .metric-box {
+      background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.2);
+      border-radius: 8px; padding: 4px 6px;
+    }
+    .metric-lbl { font-size: 9.5px; color: #94a3b8; font-weight: 600; }
+    .metric-val { font-size: 12px; font-weight: 800; color: #38bdf8; font-family: monospace; }
+    .metric-val.green { color: #4ade80; }
+    .metric-val.yellow { color: #fde047; }
+
+    .hud-controls {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .btn-primary {
+      flex: 1; min-width: 145px; padding: 8px 12px; border-radius: 9px; border: none;
+      background: linear-gradient(135deg, #059669, #0284c7); color: #fff;
+      font-weight: 800; font-size: 12.5px; cursor: pointer;
+      box-shadow: 0 4px 12px rgba(5, 150, 105, 0.4);
+    }
+    .btn-primary.active { background: linear-gradient(135deg, #d97706, #dc2626); }
+    .btn-preset {
+      padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(30, 41, 59, 0.9); color: #cbd5e1; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .btn-preset.active { background: #059669; color: #fff; border-color: #34d399; }
+
+    .slider-row {
+      display: flex; align-items: center; gap: 8px; margin-top: 6px;
+      font-size: 11px; color: #cbd5e1;
+    }
+    .slider-row input[type=range] { flex: 1; accent-color: #38bdf8; }
+  </style>
+</head>
+<body>
+
+  <!-- Peringatan Jika Dibuka Melalui file:// -->
+  <div id="fileWarnBanner">
+    <div style="font-size: 40px;">📷</div>
+    <h2 style="margin: 0; font-size: 20px;">Kamera WebAR Memerlukan Pelayan Tempatan (HTTP/HTTPS)</h2>
+    <p style="margin: 0; max-width: 480px; color: #cbd5e1; font-size: 13px; line-height: 1.6;">
+      Pelayar web menyekat kamera apabila fail dibuka secara terus melalui <code>file:///</code>.
+      Sila klik fail <strong>START_AR_SERVER.bat</strong> di dalam folder AR (atau muat naik folder ke Netlify Drop),
+      atau uji model 3D sekarang dalam Mod Simulasi 3D Tanpa Marker!
+    </p>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
+      <a href="./simulasi_3d.html" class="pill" style="background: #059669; padding: 11px 18px; font-size: 13px;">🧊 Buka Mod Simulasi 3D (Berfungsi Terus)</a>
+      <a href="./index.html" class="pill" style="padding: 11px 18px; font-size: 13px;">🏠 Kembali ke Portal</a>
+    </div>
+  </div>
+
+  <!-- HUD Atas -->
+  <div class="hud-top">
+    <a href="./index.html" class="pill">⬅️ <span id="backTxt">Portal</span></a>
+    <div id="markerStatus" class="pill">
+      <span class="status-dot"></span>
+      <span id="statusTxt">Halakan kamera ke Marker ID 5</span>
+    </div>
+    <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+      <button id="pinBtn" class="btn-sm" title="Kunci posisi model supaya tak hilang bila kamera bergerak">📌 Kunci AR</button>
+      <button id="tiltBtn" class="btn-sm" title="Tukar orientasi model (meja rata vs skrin menegak)">🔄 Meja Rata</button>
+      <button id="langBtn" class="btn-sm">BM / EN</button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Komponen Penstabil AR (Anti-Flicker + Low-Pass Smoothing + Grace Period 1.8s + Kunci Posisi)
+     * Mengelakkan model 3D berkelip atau bergetar apabila kamera bergerak sedikit.
+     */
+    AFRAME.registerComponent("stabilized-follower", {
+      schema: {
+        target: { type: "selector" },
+        graceMs: { type: "number", default: 1800 },
+        lerpFactor: { type: "number", default: 0.20 }
+      },
+      init: function () {
+        this.isVisible = false;
+        this.isPinned = false;
+        this.hasEverTracked = false;
+        this.lastSeenTime = 0;
+        this.el.object3D.visible = false;
+        this.targetPos = new THREE.Vector3();
+        this.targetQuat = new THREE.Quaternion();
+        this.targetScale = new THREE.Vector3(1, 1, 1);
+      },
+      tick: function (time) {
+        const marker = this.data.target;
+        if (!marker || !marker.object3D) return;
+
+        const mObj = marker.object3D;
+        const modelObj = this.el.object3D;
+        const detectedNow = mObj.visible === true;
+
+        if (detectedNow) {
+          this.lastSeenTime = time;
+
+          // Jika model dikunci (Pinned), biarkan di posisi stabil semasa
+          if (!this.isPinned) {
+            this.targetPos.copy(mObj.position);
+            // Angkat sedikit ke atas permukaan marker supaya tidak tenggelam ke dalam kertas
+            this.targetQuat.copy(mObj.quaternion);
+            this.targetScale.copy(mObj.scale);
+
+            if (!this.hasEverTracked || !this.isVisible) {
+              // Snap terus pada pengesanan pertama
+              modelObj.position.copy(this.targetPos);
+              modelObj.quaternion.copy(this.targetQuat);
+              modelObj.scale.copy(this.targetScale);
+              this.hasEverTracked = true;
+            } else {
+              // Penapisan halus (Exponential Lerp + Slerp) untuk buang getaran
+              const a = this.data.lerpFactor;
+              modelObj.position.lerp(this.targetPos, a);
+              modelObj.quaternion.slerp(this.targetQuat, a);
+              modelObj.scale.lerp(this.targetScale, a);
+            }
+          }
+
+          if (!this.isVisible) {
+            this.isVisible = true;
+            modelObj.visible = true;
+            window.dispatchEvent(new CustomEvent("ar-stable-found"));
+          }
+        } else {
+          // Jangan sembunyi serta-merta! Tunggu graceMs (1.8s) atau kekal jika dikunci
+          if (this.isVisible && !this.isPinned) {
+            if (time - this.lastSeenTime > this.data.graceMs) {
+              this.isVisible = false;
+              modelObj.visible = false;
+              window.dispatchEvent(new CustomEvent("ar-stable-lost"));
+            }
+          }
+        }
+      }
+    });
+  </script>
+
+  <!-- Scene WebAR A-Frame + AR.js (Ringan 640x480 @ 30fps supaya telefon tidak hang) -->
+  <a-scene
+    embedded
+    renderer="antialias: true; alpha: true; colorManagement: true;"
+    vr-mode-ui="enabled: false"
+    arjs="sourceType: webcam; sourceWidth: 640; sourceHeight: 480; displayWidth: 640; displayHeight: 480; maxDetectionRate: 30; detectionMode: mono_and_matrix; matrixCodeType: 3x3_HAMMING63; cameraParametersUrl: ./libs/camera_para.dat; debugUIEnabled: false;">
+
+    <!-- Marker Sensor Sahaja (Kosong supaya tak hilang mengejut pada 1 bingkai goyang) -->
+    <a-marker
+      type="barcode"
+      value="5"
+      id="pascal-marker"
+      emitevents="true"
+      smooth="true"
+      smoothCount="8"
+      smoothTolerance="0.015"
+      smoothThreshold="3">
+    </a-marker>
+
+    <!-- Model 3D Penstabil Luar Marker -->
+    <a-entity id="ar-stabilized-rig" stabilized-follower="target: #pascal-marker; graceMs: 1800; lerpFactor: 0.18">
+      <a-entity id="ar-model-root" position="0 0.08 0" rotation="0 0 0" scale="0.48 0.48 0.48"></a-entity>
+    </a-entity>
+
+    <a-entity camera></a-entity>
+  </a-scene>
+
+  <!-- HUD Kawalan Bawah -->
+  <div class="hud-bottom">
+    <div class="hud-metrics">
+      <div class="metric-box">
+        <div class="metric-lbl" id="lblInput">Daya Input (F₁)</div>
+        <div class="metric-val yellow" id="valF1">600 N</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-lbl" id="lblPressure">Tekanan (P₁ = P₂)</div>
+        <div class="metric-val" id="valP">30,000 Pa</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-lbl" id="lblOutput">Daya Output (F₂)</div>
+        <div class="metric-val green" id="valF2">15,000 N (25×)</div>
+      </div>
+    </div>
+
+    <div class="hud-controls">
+      <button id="pressBtn" class="btn-primary">⬇️ Tekan Omboh Kecil (d₁)</button>
+      <button id="p54Btn" class="btn-preset active">Contoh 5.4</button>
+      <button id="p55Btn" class="btn-preset">Contoh 5.5</button>
+      <button id="resetBtn" class="btn-preset">🔄</button>
+    </div>
+
+    <div class="slider-row">
+      <span id="sliderLbl" style="font-weight: 700;">Ubah F₁:</span>
+      <input id="f1Slider" type="range" min="100" max="1000" step="20" value="600" />
+      <span id="d2Badge" style="font-family: monospace; color: #4ade80; font-weight: 700;">d₂ = 1.0 cm</span>
+    </div>
+  </div>
+
+  <script src="./js/pascal_3d_scene.js"></script>
+  <script>
+    if (window.location.protocol === "file:") {
+      document.getElementById("fileWarnBanner").style.display = "flex";
+    }
+
+    const rigEl = document.getElementById("ar-stabilized-rig");
+    const rootEl = document.getElementById("ar-model-root");
+    PascalLab.buildModelInto(rootEl);
+
+    const statusPill = document.getElementById("markerStatus");
+    const statusTxt = document.getElementById("statusTxt");
+    const pinBtn = document.getElementById("pinBtn");
+    let markerVisible = false;
+    let isPinned = false;
+
+    function refreshStatusText() {
+      const en = PascalLab.lang === "en";
+      statusPill.classList.remove("status-found", "status-pinned");
+      if (isPinned) {
+        statusPill.classList.add("status-pinned");
+        statusTxt.textContent = en ? "📌 3D Model Pinned (Steady)" : "📌 Model AR Dikunci (Stabil)";
+      } else if (markerVisible) {
+        statusPill.classList.add("status-found");
+        statusTxt.textContent = en ? "✅ Marker Locked! 3D Active" : "✅ Marker Dikesan! Model 3D Stabil";
+      } else {
+        statusTxt.textContent = en ? "Point camera at Marker ID 5" : "Halakan kamera ke Marker ID 5";
+      }
+    }
+
+    window.addEventListener("ar-stable-found", () => {
+      markerVisible = true;
+      refreshStatusText();
+    });
+    window.addEventListener("ar-stable-lost", () => {
+      markerVisible = false;
+      refreshStatusText();
+    });
+
+    // Pin / Unpin AR model position so user can freeze it once detected
+    pinBtn.addEventListener("click", () => {
+      const comp = rigEl.components["stabilized-follower"];
+      if (!comp) return;
+      if (!comp.hasEverTracked && !isPinned) {
+        // Jika belum pernah kesan marker, letakkan terus di depan kamera dalam saiz selesa di skrin telefon
+        rigEl.object3D.position.set(0, -0.35, -3.85);
+        rigEl.object3D.rotation.set(0, 0, 0);
+        rigEl.object3D.scale.set(1, 1, 1);
+        rigEl.object3D.visible = true;
+        comp.isVisible = true;
+        comp.hasEverTracked = true;
+      }
+      isPinned = !isPinned;
+      comp.isPinned = isPinned;
+      pinBtn.classList.toggle("pinned", isPinned);
+      pinBtn.textContent = isPinned ? "🔓 Lepas Kunci" : "📌 Kunci AR";
+      refreshStatusText();
+    });
+
+    // Orientation toggle (flat paper vs upright laptop monitor scanning)
+    let tiltMode = 0;
+    document.getElementById("tiltBtn").addEventListener("click", () => {
+      tiltMode = (tiltMode + 1) % 2;
+      rootEl.setAttribute("rotation", tiltMode === 0 ? "0 0 0" : "-70 0 0");
+      document.getElementById("tiltBtn").textContent = tiltMode === 0 ? "🔄 Meja Rata" : "🔄 Skrin Tegak";
+    });
+
+    // UI Controls
+    const pressBtn = document.getElementById("pressBtn");
+    const p54Btn = document.getElementById("p54Btn");
+    const p55Btn = document.getElementById("p55Btn");
+    const f1Slider = document.getElementById("f1Slider");
+
+    function updateButtonText() {
+      const en = PascalLab.lang === "en";
+      if (PascalLab.isPressed) {
+        pressBtn.classList.add("active");
+        pressBtn.textContent = en ? "⬆️ Release Piston (Reset)" : "⬆️ Lepaskan Omboh (Asal)";
+      } else {
+        pressBtn.classList.remove("active");
+        pressBtn.textContent = en ? "⬇️ Press Small Piston (d₁)" : "⬇️ Tekan Omboh Kecil (d₁)";
+      }
+      document.getElementById("lblInput").textContent = en ? "Input Force (F₁)" : "Daya Input (F₁)";
+      document.getElementById("lblPressure").textContent = en ? "Pressure (P₁ = P₂)" : "Tekanan (P₁ = P₂)";
+      document.getElementById("lblOutput").textContent = en ? "Output Force (F₂)" : "Daya Output (F₂)";
+      document.getElementById("sliderLbl").textContent = en ? "Adjust F₁:" : "Ubah F₁:";
+      p54Btn.textContent = en ? "Ex 5.4" : "Contoh 5.4";
+      p55Btn.textContent = en ? "Ex 5.5" : "Contoh 5.5";
+      refreshStatusText();
+    }
+
+    window.onPascalValuesUpdated = function (calc) {
+      document.getElementById("valF1").textContent = `${Math.round(calc.f1).toLocaleString()} N`;
+      document.getElementById("valP").textContent = `${Math.round(calc.pressure).toLocaleString()} Pa`;
+      document.getElementById("valF2").textContent = `${Math.round(calc.f2).toLocaleString()} N (${calc.gain}×)`;
+      document.getElementById("d2Badge").textContent = `d₂ = ${calc.d2.toFixed(1)} cm`;
+    };
+
+    pressBtn.addEventListener("click", () => {
+      PascalLab.togglePress();
+      PascalLab.updateLabels();
+      updateButtonText();
+    });
+
+    p54Btn.addEventListener("click", () => {
+      p54Btn.classList.add("active");
+      p55Btn.classList.remove("active");
+      PascalLab.setPreset("5.4");
+      f1Slider.min = 100; f1Slider.max = 1000; f1Slider.step = 20; f1Slider.value = 600;
+    });
+
+    p55Btn.addEventListener("click", () => {
+      p55Btn.classList.add("active");
+      p54Btn.classList.remove("active");
+      PascalLab.setPreset("5.5");
+      f1Slider.min = 20; f1Slider.max = 200; f1Slider.step = 10; f1Slider.value = 80;
+    });
+
+    f1Slider.addEventListener("input", (e) => {
+      PascalLab.setF1(e.target.value);
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      PascalLab.resetPiston();
+      f1Slider.value = PascalLab.f1Input;
+      updateButtonText();
+    });
+
+    document.getElementById("langBtn").addEventListener("click", () => {
+      PascalLab.setLanguage(PascalLab.lang === "ms" ? "en" : "ms");
+      updateButtonText();
+    });
+
+    updateButtonText();
+  </script>
+</body>
+</html>

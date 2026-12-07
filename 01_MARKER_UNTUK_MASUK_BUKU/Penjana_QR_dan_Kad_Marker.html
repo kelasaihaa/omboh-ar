@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Penjana Kad Marker AR + Kod QR — DBS10072 V181126 (Prinsip Pascal)</title>
+  <script src="../libs/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 24px; background: #f1f5f9; color: #0f172a; display: flex; flex-direction: column; align-items: center; }
+    .wrap { max-width: 1120px; width: 100%; }
+    .top-bar {
+      background: #0a2540; color: #fff; padding: 18px 24px; border-radius: 16px;
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      border-bottom: 4px solid #047857; margin-bottom: 18px;
+    }
+    .top-bar h1 { margin: 0; font-size: 20px; }
+    .top-bar p { margin: 4px 0 0; font-size: 13px; color: #94a3b8; }
+    .back-link { color: #fff; background: #047857; text-decoration: none; padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 13px; }
+    .panel { background: #fff; border: 1px solid #cbd5e1; border-radius: 16px; padding: 20px; margin-bottom: 18px; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06); }
+    .input-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    input[type="url"], select {
+      padding: 11px 14px; border: 2px solid #cbd5e1; border-radius: 10px; font-size: 14px;
+    }
+    input[type="url"] { flex: 1; min-width: 240px; font-family: monospace; }
+    button { padding: 11px 18px; border-radius: 10px; border: none; font-weight: 700; font-size: 13px; cursor: pointer; }
+    .btn-gen { background: #0a2540; color: #fff; }
+    .btn-dl { background: #047857; color: #fff; }
+    .canvas-box { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    canvas { max-width: 100%; height: auto; border-radius: 16px; box-shadow: 0 10px 28px rgba(10, 37, 64, 0.16); }
+    .tips { font-size: 13px; color: #475569; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-bar">
+      <div>
+        <h1>Penjana Kad Marker AR + Kod QR Sedia Masuk Buku V181126</h1>
+        <p>DBS10072 Sains Kejuruteraan • Topik 5 (Prinsip Pascal: Contoh 5.4 &amp; 5.5)</p>
+      </div>
+      <a class="back-link" href="../index.html">⬅️ Kembali ke Portal WebAR</a>
+    </div>
+
+    <div class="panel">
+      <label for="urlInput" style="font-weight: 700; font-size: 14px; display: block;">
+        1. Pilih Format Kad &amp; Masukkan Pautan WebAR Anda (Netlify Drop / GitHub Pages):
+      </label>
+      <div class="input-row">
+        <select id="modeSelect">
+          <option value="compact">Format Kompak (660×340 px — Muat Ruang Kanan Contoh 5.5)</option>
+          <option value="wide">Format Lebar Penuh (1080×620 px — Kad Berdiri Sendiri)</option>
+        </select>
+        <input id="urlInput" type="url" value="https://sains-dbs10072-ar.netlify.app/ar_kamera.html" />
+        <button id="genBtn" class="btn-gen">🔄 Kemaskini</button>
+        <button id="dlBtn" class="btn-dl">📥 Muat Turun PNG</button>
+      </div>
+      <p class="tips" style="margin: 10px 0 0;">
+        <b>Tip V181126:</b> Pada PDF terbaru anda (muka surat PDF 35 / label <code>HALAMAN 33 / 47</code>), bahagian kanan kotak <b>Contoh Pengiraan 5.5</b> mempunyai ruang kosong hijau muda.
+        Pilih <b>Format Kompak</b> di atas untuk menghasilkan kad marker + QR yang muat tepat di ruang tersebut tanpa mengubah susun atur lain!
+      </p>
+    </div>
+
+    <div class="panel canvas-box">
+      <div id="previewTitle" style="font-weight: 700; color: #0a2540; font-size: 14px;">Pratonton Kad Marker AR:</div>
+      <canvas id="cardCanvas" width="660" height="340"></canvas>
+    </div>
+  </div>
+  <div id="qrHidden" style="display:none;"></div>
+
+  <script>
+    const MARKER_B64 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA7AAAAOwCAIAAACI3w+VAAAON0lEQVR4nO3WQQ3AMBDAsHb8OXckpp6m2AjyzFoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMBNezoAgJBzznQC39vbTvBvz3QAAABMMsQAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGACDNEAMAkGaIAQBIM8QAAKQZYgAA0gwxAABphhgAgDRDDABAmiEGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOCaFxwMBrCnv1zCAAAAAElFTkSuQmCC";
+    const canvas = document.getElementById("cardCanvas");
+    const ctx = canvas.getContext("2d");
+    const urlInput = document.getElementById("urlInput");
+    const modeSelect = document.getElementById("modeSelect");
+    const markerImg = new Image();
+    markerImg.src = MARKER_B64;
+
+    function roundRect(ctx, x, y, w, h, r, fill, stroke, lineW) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.lineWidth = lineW || 2; ctx.strokeStyle = stroke; ctx.stroke(); }
+    }
+
+    function drawCompact(qrImg) {
+      const W = 660, H = 340;
+      canvas.width = W; canvas.height = H;
+      ctx.fillStyle = "#ecfdf5"; ctx.fillRect(0, 0, W, H);
+      roundRect(ctx, 4, 4, W - 8, H - 8, 18, "#ffffff", "#10b981", 4);
+      roundRect(ctx, 8, 8, W - 16, 50, [14, 14, 0, 0], "#0a2540");
+
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 18px 'Segoe UI', Arial"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+      ctx.fillText("IMBAS AR 3D: JEK HIDRAULIK PASCAL", 22, 33);
+      roundRect(ctx, W - 142, 18, 124, 28, 10, "#059669");
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 13px 'Segoe UI', Arial"; ctx.textAlign = "center";
+      ctx.fillText("ID MARKER: 5", W - 80, 32);
+
+      // Optical Marker
+      roundRect(ctx, 20, 72, 240, 244, 12, "#ffffff", "#94a3b8", 2);
+      if (markerImg.complete) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(markerImg, 42, 84, 196, 196);
+        ctx.imageSmoothingEnabled = true;
+      }
+      ctx.fillStyle = "#0f172a"; ctx.font = "13px 'Segoe UI', Arial";
+      ctx.fillText("Halakan Kamera WebAR", 140, 297);
+
+      // Right steps + QR
+      const cx = 278; ctx.textAlign = "left";
+      ctx.fillStyle = "#065f46"; ctx.font = "bold 17px 'Segoe UI', Arial";
+      ctx.fillText("Uji Simulasi 3D Atas Buku!", cx, 88);
+      ctx.fillStyle = "#334155"; ctx.font = "14.5px 'Segoe UI', Arial";
+      ["1. Imbas QR untuk buka WebAR.", "2. Halakan ke marker di kiri.", "3. Tekan 'Tekan Omboh' (3D)!"].forEach((t, idx) => {
+        ctx.fillText(t, cx, 118 + idx * 23);
+      });
+
+      roundRect(ctx, cx, 194, W - cx - 18, 122, 10, "#f1f5f9", "#64748b", 2);
+      if (qrImg) {
+        roundRect(ctx, cx + 10, 204, 102, 102, 8, "#ffffff", "#cbd5e1", 1);
+        ctx.drawImage(qrImg, cx + 15, 209, 92, 92);
+      }
+      ctx.fillStyle = "#0a2540"; ctx.font = "bold 15px 'Segoe UI', Arial";
+      ctx.fillText("IMBAS QR UNTUK MULA", cx + 124, 224);
+      ctx.fillStyle = "#475569"; ctx.font = "13px 'Segoe UI', Arial";
+      ctx.fillText("WebAR Tanpa Aplikasi", cx + 124, 248);
+      ctx.fillStyle = "#0284c7"; ctx.font = "bold 11.5px Consolas, monospace";
+      const u = urlInput.value.trim();
+      ctx.fillText(u.length > 31 ? u.slice(0, 28) + "..." : u, cx + 124, 274);
+    }
+
+    function drawWide(qrImg) {
+      const W = 1080, H = 620;
+      canvas.width = W; canvas.height = H;
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(0, 0, W, H);
+      roundRect(ctx, 8, 8, W - 16, H - 16, 24, "#ffffff", "#047857", 5);
+      roundRect(ctx, 12, 12, W - 24, 98, [20, 20, 0, 0], "#0a2540");
+      ctx.fillStyle = "#047857"; ctx.fillRect(12, 106, W - 24, 7);
+
+      roundRect(ctx, 32, 24, 224, 34, 14, "#047857");
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 17px 'Segoe UI', Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("AR INTERAKTIF 3D", 144, 41);
+
+      ctx.fillStyle = "#38bdf8"; ctx.font = "bold 21px 'Segoe UI', Arial"; ctx.textAlign = "left";
+      ctx.fillText("DBS10072 • TOPIK 5: PRINSIP PASCAL", 276, 41);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 27px 'Segoe UI', Arial";
+      ctx.fillText("IMBAS MARKER AR: JEK HIDRAULIK PRINSIP PASCAL", 34, 81);
+
+      const mx = 42, my = 132, ms = 408;
+      roundRect(ctx, mx, my, ms, ms, 16, "#ffffff", "#94a3b8", 3);
+      if (markerImg.complete) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(markerImg, mx + 54, my + 28, 300, 300);
+        ctx.imageSmoothingEnabled = true;
+      }
+      ctx.fillStyle = "#0f172a"; ctx.font = "bold 21px 'Segoe UI', Arial"; ctx.textAlign = "center";
+      ctx.fillText("MARKER AR (BARCODE ID: 5)", mx + ms / 2, my + 360);
+      ctx.fillStyle = "#64748b"; ctx.font = "16px 'Segoe UI', Arial";
+      ctx.fillText("Jangan tutup bingkai hitam & tepi putih", mx + ms / 2, my + 385);
+
+      const rx = 482; ctx.textAlign = "left";
+      ctx.fillStyle = "#0a2540"; ctx.font = "bold 25px 'Segoe UI', Arial";
+      ctx.fillText("Lihat Jek Hidraulik 3D Secara Nyata!", rx, 152);
+      ctx.fillStyle = "#334155"; ctx.font = "20px 'Segoe UI', Arial";
+      ["1. Imbas Kod QR di bawah dengan telefon pintar.", "2. Benarkan akses kamera pada pelayar web.", "3. Halakan kamera ke MARKER AR di sebelah kiri.", "4. Tekan 'Tekan Omboh' untuk lihat kereta 3D", "    terangkat & aliran tekanan minyak hidraulik!"].forEach((line, i) => {
+        ctx.fillText(line, rx, 194 + i * 30);
+      });
+
+      roundRect(ctx, rx, 355, W - rx - 34, 68, 12, "#ecfdf5", "#10b981", 2);
+      ctx.fillStyle = "#065f46"; ctx.font = "bold 15px 'Segoe UI', Arial";
+      ctx.fillText("PRINSIP PASCAL (CONTOH 5.4 & 5.5):", rx + 16, 376);
+      ctx.fillStyle = "#064e3b"; ctx.font = "bold 19px Consolas, monospace";
+      ctx.fillText("P1 = P2  |  F1/A1 = F2/A2  |  F2 = 15,000 N (25x)", rx + 16, 404);
+
+      roundRect(ctx, rx, 436, W - rx - 34, 130, 12, "#f1f5f9", "#64748b", 2);
+      if (qrImg) {
+        roundRect(ctx, rx + 12, 446, 110, 110, 8, "#ffffff", "#cbd5e1", 1);
+        ctx.drawImage(qrImg, rx + 17, 451, 100, 100);
+      }
+      ctx.fillStyle = "#0a2540"; ctx.font = "bold 19px 'Segoe UI', Arial";
+      ctx.fillText("IMBAS KOD QR UNTUK MULA AR", rx + 136, 466);
+      ctx.fillStyle = "#334155"; ctx.font = "15px 'Segoe UI', Arial";
+      ctx.fillText("Tiada pemasangan aplikasi diperlukan (WebAR).", rx + 136, 495);
+      const u = urlInput.value.trim();
+      ctx.fillStyle = "#0284c7"; ctx.font = "bold 14px Consolas, monospace";
+      ctx.fillText(u.length > 46 ? u.slice(0, 43) + "..." : u, rx + 136, 524);
+
+      ctx.fillStyle = "#64748b"; ctx.font = "16px 'Segoe UI', Arial";
+      ctx.fillText("E-Book Sains Kejuruteraan DBS10072 (V181126) • Elemen WebAR Tanpa Aplikasi", 42, 588);
+    }
+
+    function regenerate() {
+      const qrBox = document.getElementById("qrHidden");
+      qrBox.innerHTML = "";
+      const targetUrl = urlInput.value.trim() || "https://sains-dbs10072-ar.netlify.app/ar_kamera.html";
+      new QRCode(qrBox, {
+        text: targetUrl, width: 240, height: 240,
+        colorDark: "#0a2540", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M
+      });
+      setTimeout(() => {
+        const el = qrBox.querySelector("canvas") || qrBox.querySelector("img");
+        const drawFn = modeSelect.value === "compact" ? drawCompact : drawWide;
+        if (el && (el.tagName === "CANVAS" || el.complete)) drawFn(el);
+        else if (el) el.onload = () => drawFn(el);
+      }, 80);
+    }
+
+    markerImg.onload = regenerate;
+    if (markerImg.complete) regenerate();
+    modeSelect.addEventListener("change", regenerate);
+    document.getElementById("genBtn").addEventListener("click", regenerate);
+    document.getElementById("dlBtn").addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.download = modeSelect.value === "compact"
+        ? "Kad_Marker_AR_Pascal_Kompak_V181126_QR.png"
+        : "Kad_Marker_AR_Pascal_Lebar_V181126_QR.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+  </script>
+</body>
+</html>

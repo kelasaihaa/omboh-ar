@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:," />
+  <title>Portal WebAR — Buku Sains Kejuruteraan DBS10072 (Topik 5: Prinsip Pascal)</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 0; background: #f8fafc; color: #0f172a; line-height: 1.6;
+    }
+    .hero {
+      background: linear-gradient(135deg, #0a2540 0%, #0f3d5e 60%, #065f46 100%);
+      color: #fff; padding: 28px 20px 34px; border-bottom: 5px solid #10b981;
+    }
+    .container { max-width: 1020px; margin: 0 auto; padding: 0 18px; }
+    .hero-top {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .badge {
+      background: rgba(16, 185, 129, 0.22); border: 1px solid rgba(52, 211, 153, 0.55);
+      color: #6ee7b7; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    }
+    .lang-btn {
+      background: rgba(255, 255, 255, 0.12); color: #fff; border: 1px solid rgba(255,255,255,0.3);
+      padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer;
+    }
+    .hero h1 { margin: 0; font-size: 26px; letter-spacing: -0.02em; }
+    .hero p { margin: 8px 0 0; color: #cbd5e1; font-size: 14.5px; max-width: 760px; }
+
+    .grid-2 {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px;
+      margin-top: 24px;
+    }
+    .card {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 16px;
+      padding: 22px; box-shadow: 0 6px 22px rgba(10, 37, 64, 0.07);
+      display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .card h2 { margin: 0 0 8px; font-size: 19px; color: #0a2540; }
+    .card p { margin: 0 0 16px; font-size: 14px; color: #475569; }
+    .btn {
+      display: inline-block; text-align: center; text-decoration: none;
+      padding: 12px 18px; border-radius: 10px; font-weight: 800; font-size: 14px;
+      color: #fff; background: #0a2540; transition: transform 0.15s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn.emerald { background: linear-gradient(135deg, #059669, #0284c7); }
+    .btn.slate { background: #334155; }
+
+    .section-box {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 16px;
+      padding: 22px; margin-top: 20px; box-shadow: 0 4px 16px rgba(10, 37, 64, 0.05);
+    }
+    .marker-showcase {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 22px;
+    }
+    .marker-img {
+      width: 210px; height: 210px; border: 2px solid #94a3b8; border-radius: 12px;
+      background: #fff; padding: 6px; image-rendering: pixelated;
+    }
+    .code-pill {
+      display: inline-block; font-family: monospace; background: #ecfdf5; color: #065f46;
+      border: 1px solid #6ee7b7; padding: 6px 10px; border-radius: 8px; font-weight: 700; font-size: 13px;
+    }
+    ol.guide { margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: #334155; }
+    ol.guide li { margin-bottom: 6px; }
+    footer {
+      text-align: center; font-size: 12px; color: #64748b; padding: 26px 16px;
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="hero-top">
+        <span class="badge">DBS10072 SAINS KEJURUTERAAN (V181126) • TOPIK 5: PRINSIP PASCAL • v2.1</span>
+        <button id="langToggle" class="lang-btn">🌐 Bahasa: BM</button>
+      </div>
+      <h1 id="heroTitle">Jek Hidraulik Prinsip Pascal (WebAR Interaktif 3D)</h1>
+      <p id="heroSub">
+        Modul Realiti Terimbuh (AR) tanpa pemasangan aplikasi khas untuk e-buku Sains Kejuruteraan DBS10072 (edisi V181126).
+        Imbas marker pada halaman Prinsip Pascal atau lancarkan mod Simulasi 3D terus di pelayar web anda!
+      </p>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 2 Mod Utama -->
+    <div class="grid-2">
+      <div class="card" style="border-top: 5px solid #059669;">
+        <div>
+          <h2 id="c1Title">📷 Mod 1: Kamera WebAR (Imbas Marker Buku)</h2>
+          <p id="c1Desc">
+            Gunakan kamera telefon atau komputer riba untuk mengimbas <b>Marker Barcode ID 5</b>. Model 3D Jek Hidraulik dan Kereta Bengkel akan muncul di atas buku dengan animasi aliran tekanan minyak dan butang kawalan interaktif.
+          </p>
+        </div>
+        <a href="./ar_kamera.html" class="btn emerald" id="c1Btn">Lancarkan Kamera AR Sekarang ➡️</a>
+      </div>
+
+      <div class="card" style="border-top: 5px solid #0284c7;">
+        <div>
+          <h2 id="c2Title">🧊 Mod 2: Simulasi 3D Interaktif (Tanpa Marker)</h2>
+          <p id="c2Desc">
+            Tiada kertas marker atau kamera? Lancarkan makmal 3D interaktif penuh di skrin. Pusing objek 360°, ubah daya input <i>F₁</i>, tekan omboh kecil <i>d₁</i>, dan lihat pengiraan langsung Contoh 5.4 &amp; Contoh 5.5.
+          </p>
+        </div>
+        <a href="./simulasi_3d.html" class="btn" id="c2Btn">Buka Makmal Simulasi 3D ➡️</a>
+      </div>
+    </div>
+
+    <!-- Bahagian Marker Untuk Buku -->
+    <div class="section-box">
+      <div class="marker-showcase">
+        <img src="./01_MARKER_UNTUK_MASUK_BUKU/marker_3x3_hamming_id5_clean.png" alt="Marker AR Barcode ID 5" class="marker-img" />
+        <div style="flex: 1; min-width: 260px;">
+          <h2 style="margin: 0 0 6px; color: #0a2540;" id="mTitle">📌 Aset Marker Sedia Masuk ke Dalam Buku V181126 (Halaman Prinsip Pascal)</h2>
+          <p style="margin: 0 0 10px; font-size: 14px; color: #475569;" id="mDesc">
+            Semua aset marker sedia ada di dalam folder <code>01_MARKER_UNTUK_MASUK_BUKU/</code> untuk anda masukkan sendiri ke dalam Canva (khasnya ruang kanan kotak <b>Contoh Pengiraan 5.5</b>):
+          </p>
+          <div style="margin-bottom: 12px;">
+            <span class="code-pill">P₁ = P₂ ⇒ F₁/A₁ = F₂/A₂ | Barcode ID: 5 (3x3 Hamming63)</span>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="./01_MARKER_UNTUK_MASUK_BUKU/Penjana_QR_dan_Kad_Marker.html" class="btn emerald" style="padding: 9px 14px; font-size: 13px;">🔳 Jana Kad Marker + Kod QR Anda</a>
+            <a href="./01_MARKER_UNTUK_MASUK_BUKU/Kad_Marker_AR_Pascal_V181126_Cetak.pdf" target="_blank" class="btn slate" style="padding: 9px 14px; font-size: 13px;">🖨️ Buka PDF Ujian Cetak A4</a>
+            <a href="./01_MARKER_UNTUK_MASUK_BUKU/Kad_Marker_AR_Pascal_Kompak_V181126.png" download class="btn" style="padding: 9px 14px; font-size: 13px;">🖼️ Muat Turun Kad Kompak (PNG)</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panduan Ringkas Menguji & Host -->
+    <div class="section-box">
+      <h2 style="margin: 0 0 8px; font-size: 18px; color: #0a2540;" id="gTitle">🚀 Panduan Cepat (Ujian Tempatan &amp; Kongsi Dengan Pelajar)</h2>
+      <ol class="guide" id="gList">
+        <li><b>Uji di Komputer Sekarang:</b> Klik dua kali fail <code>START_AR_SERVER.bat</code> di dalam folder ini, kemudian buka <code>http://localhost:8080</code> dan imbas marker di atas kertas atau skrin telefon!</li>
+        <li><b>Kongsi Kepada Pelajar (Percuma &amp; Kekal):</b> Seret (<i>drag &amp; drop</i>) keseluruhan folder <code>EBOOK_sains_DBS10072_AR</code> ke laman <b>app.netlify.com/drop</b> atau muat naik ke GitHub Pages untuk mendapatkan pautan <code>https://...</code>.</li>
+        <li><b>Masukkan ke Halaman Prinsip Pascal (V181126):</b> Buka <b>Penjana Kad Marker + Kod QR</b>, pilih <b>Format Kompak V181126</b>, tampal pautan HTTPS anda, muat turun PNG akhir, dan letakkan di ruang kosong sebelah kanan <b>Contoh Pengiraan 5.5</b> di dalam Canva.</li>
+      </ol>
+    </div>
+  </main>
+
+  <footer>
+    Modul Elemen WebAR • Kursus DBS10072 Sains Kejuruteraan • Prinsip Pascal (Jek Hidraulik M/S 29)
+  </footer>
+
+  <script>
+    let lang = "ms";
+    document.getElementById("langToggle").addEventListener("click", () => {
+      lang = lang === "ms" ? "en" : "ms";
+      const en = lang === "en";
+      document.getElementById("langToggle").textContent = en ? "🌐 Language: EN" : "🌐 Bahasa: BM";
+      document.getElementById("heroTitle").textContent = en
+        ? "Pascal's Principle Hydraulic Jack (Interactive 3D WebAR)"
+        : "Jek Hidraulik Prinsip Pascal (WebAR Interaktif 3D)";
+      document.getElementById("heroSub").textContent = en
+        ? "Zero-install Augmented Reality module for the DBS10072 Engineering Science e-book. Scan the page 29 marker or launch the 3D Simulator right in your browser!"
+        : "Modul Realiti Terimbuh (AR) tanpa pemasangan aplikasi khas untuk e-buku Sains Kejuruteraan DBS10072. Imbas marker pada muka surat 29 atau lancarkan mod Simulasi 3D terus di pelayar web anda!";
+      document.getElementById("c1Title").textContent = en ? "📷 Mode 1: WebAR Camera (Scan Book Marker)" : "📷 Mod 1: Kamera WebAR (Imbas Marker Buku)";
+      document.getElementById("c1Btn").textContent = en ? "Launch AR Camera Now ➡️" : "Lancarkan Kamera AR Sekarang ➡️";
+      document.getElementById("c2Title").textContent = en ? "🧊 Mode 2: Interactive 3D Lab (No Marker)" : "🧊 Mod 2: Simulasi 3D Interaktif (Tanpa Marker)";
+      document.getElementById("c2Btn").textContent = en ? "Open 3D Simulator ➡️" : "Buka Makmal Simulasi 3D ➡️";
+      document.getElementById("mTitle").textContent = en ? "📌 Ready-to-Insert Book Marker Assets (Page 29)" : "📌 Aset Marker Sedia Masuk ke Dalam Buku (Muka Surat 29)";
+    });
+  </script>
+</body>
+</html>
