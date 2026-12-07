@@ -9,7 +9,8 @@
   <script src="./libs/aframe-ar.js"></script>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
-    html, body { margin: 0; padding: 0; overflow: hidden; width: 100%; height: 100%; background: transparent !important; }
+    html, body { margin: 0; padding: 0; overflow: hidden; width: 100%; height: 100%; background: transparent !important; touch-action: none; }
+    a-scene, canvas { touch-action: none !important; }
 
     /* Top HUD Bar */
     .hud-top {
@@ -303,7 +304,10 @@
 
     <!-- Model 3D Penstabil Luar Marker -->
     <a-entity id="ar-stabilized-rig" stabilized-follower="target: #pascal-marker; lerpFactor: 0.16">
-      <a-entity id="ar-model-root" position="0 0.05 0" rotation="0 0 0" scale="0.58 0.58 0.58"></a-entity>
+      <a-entity id="ar-model-root" position="0 0.05 0" rotation="0 0 0">
+        <!-- Pivot gestur: 1 jari pusing 360 & 2 jari cubit zoom -->
+        <a-entity id="ar-gesture-pivot" rotation="0 0 0" scale="0.58 0.58 0.58"></a-entity>
+      </a-entity>
     </a-entity>
 
     <a-entity camera></a-entity>
@@ -338,6 +342,9 @@
       <input id="f1Slider" type="range" min="100" max="1000" step="20" value="600" />
       <span id="d2Badge" style="font-family: monospace; color: #4ade80; font-weight: 700;">d₂ = 1.0 cm</span>
     </div>
+    <div id="gestureHint" style="text-align:center;font-size:10px;color:#94a3b8;margin-top:4px;">
+      👆 1 jari seret untuk pusing 360° • 🤏 2 jari cubit untuk zoom
+    </div>
   </div>
 
   <script src="./js/pascal_3d_scene.js"></script>
@@ -348,7 +355,82 @@
 
     const rigEl = document.getElementById("ar-stabilized-rig");
     const rootEl = document.getElementById("ar-model-root");
-    PascalLab.buildModelInto(rootEl);
+    const pivotEl = document.getElementById("ar-gesture-pivot");
+    PascalLab.buildModelInto(pivotEl);
+
+    // Gestur Sentuhan & Tetikus: 1 Jari Pusing 360° + 2 Jari Pinch-to-Zoom + Wheel
+    let gDragging = false, gLastX = 0, gLastY = 0;
+    let gRotY = 0, gRotX = 0, gScale = 0.58;
+    let pinchStartDist = 0, pinchStartScale = 0.58;
+
+    function applyPivotTransform() {
+      pivotEl.setAttribute("rotation", `${gRotX.toFixed(1)} ${gRotY.toFixed(1)} 0`);
+      pivotEl.setAttribute("scale", `${gScale.toFixed(3)} ${gScale.toFixed(3)} ${gScale.toFixed(3)}`);
+    }
+    function getTouchDist(t1, t2) {
+      return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    }
+
+    function isHudTarget(target) {
+      return target && typeof target.closest === "function" && target.closest(".hud-bottom, .hud-top");
+    }
+
+    window.addEventListener("touchstart", (e) => {
+      if (isHudTarget(e.target)) return;
+      if (e.touches.length === 1) {
+        gDragging = true;
+        gLastX = e.touches[0].clientX;
+        gLastY = e.touches[0].clientY;
+      } else if (e.touches.length === 2) {
+        gDragging = false;
+        pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+        pinchStartScale = gScale;
+      }
+    }, { passive: false });
+
+    window.addEventListener("touchmove", (e) => {
+      if (isHudTarget(e.target)) return;
+      if (e.touches.length === 1 && gDragging) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - gLastX;
+        const dy = e.touches[0].clientY - gLastY;
+        gLastX = e.touches[0].clientX;
+        gLastY = e.touches[0].clientY;
+        gRotY += dx * 0.55;
+        gRotX = Math.max(-35, Math.min(35, gRotX + dy * 0.35));
+        applyPivotTransform();
+      } else if (e.touches.length === 2 && pinchStartDist > 0) {
+        e.preventDefault();
+        const curDist = getTouchDist(e.touches[0], e.touches[1]);
+        gScale = Math.max(0.25, Math.min(1.65, pinchStartScale * (curDist / pinchStartDist)));
+        applyPivotTransform();
+      }
+    }, { passive: false });
+
+    window.addEventListener("touchend", (e) => {
+      if (e.touches.length < 2) pinchStartDist = 0;
+      if (e.touches.length === 0) gDragging = false;
+    }, { passive: true });
+
+    window.addEventListener("mousedown", (e) => {
+      if (isHudTarget(e.target)) return;
+      gDragging = true; gLastX = e.clientX; gLastY = e.clientY;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!gDragging) return;
+      const dx = e.clientX - gLastX;
+      const dy = e.clientY - gLastY;
+      gLastX = e.clientX; gLastY = e.clientY;
+      gRotY += dx * 0.55;
+      gRotX = Math.max(-35, Math.min(35, gRotX + dy * 0.35));
+      applyPivotTransform();
+    });
+    window.addEventListener("mouseup", () => { gDragging = false; });
+    window.addEventListener("wheel", (e) => {
+      if (isHudTarget(e.target)) return;
+      gScale = Math.max(0.25, Math.min(1.65, gScale * (e.deltaY > 0 ? 0.92 : 1.08)));
+      applyPivotTransform();
+    }, { passive: true });
 
     const statusPill = document.getElementById("markerStatus");
     const statusTxt = document.getElementById("statusTxt");
@@ -441,6 +523,9 @@
       document.getElementById("lblPressure").textContent = en ? "Pressure (P₁ = P₂)" : "Tekanan (P₁ = P₂)";
       document.getElementById("lblOutput").textContent = en ? "Output Force (F₂)" : "Daya Output (F₂)";
       document.getElementById("sliderLbl").textContent = en ? "Adjust F₁:" : "Ubah F₁:";
+      document.getElementById("gestureHint").textContent = en
+        ? "👆 1 finger drag to rotate 360° • 🤏 2 finger pinch to zoom"
+        : "👆 1 jari seret untuk pusing 360° • 🤏 2 jari cubit untuk zoom";
       p54Btn.textContent = en ? "Ex 5.4" : "Contoh 5.4";
       p55Btn.textContent = en ? "Ex 5.5" : "Contoh 5.5";
       refreshStatusText();
@@ -480,6 +565,8 @@
     document.getElementById("resetBtn").addEventListener("click", () => {
       PascalLab.resetPiston();
       f1Slider.value = PascalLab.f1Input;
+      gRotY = 0; gRotX = 0; gScale = 0.58;
+      applyPivotTransform();
       updateButtonText();
     });
 

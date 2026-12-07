@@ -122,7 +122,7 @@
 
   <!-- 1. TOP BAR -->
   <header class="hud-top">
-    <a href="./index.html" class="pill">⬅️ Portal Utama <span style="opacity:0.65;font-size:10px;">v2.2</span></a>
+    <a href="./index.html" class="pill">⬅️ Portal Utama</a>
     <div style="display: flex; gap: 6px; align-items: center;">
       <a href="./ar_kamera.html" class="pill ar-btn">📷 Tukar ke Kamera AR</a>
       <button id="zoomInBtn" class="btn-sm" title="Dekat">➕</button>
@@ -133,10 +133,10 @@
 
   <!-- 2. MIDDLE EXCLUSIVE 3D VIEWPORT -->
   <main class="stage-3d" id="stage3d">
-    <div class="hint-badge" id="dragHint">🖱️ / 👆 Seret untuk pusing model 360°</div>
+    <div class="hint-badge" id="dragHint">👆 1 jari pusing 360° • 🤏 2 jari cubit zoom</div>
 
     <div class="formula-card" id="formulaCard">
-      <div style="color: #34d399; font-weight: 800; font-size: 11.5px; margin-bottom: 5px;">PRINSIP PASCAL (TOPIK 5 • V181126)</div>
+      <div style="color: #34d399; font-weight: 800; font-size: 11.5px; margin-bottom: 5px;">PRINSIP PASCAL (TOPIK 5)</div>
       <div id="formulaBreakdown" style="font-family: monospace; font-size: 11px; background: rgba(2, 6, 23, 0.75); padding: 7px; border-radius: 8px; border: 1px solid rgba(56, 189, 248, 0.25);">
         P₁ = P₂ ⇒ F₁ / A₁ = F₂ / A₂<br>
         P = 600 / 0.02 = 30,000 Pa<br>
@@ -212,7 +212,14 @@
     const camRig = document.getElementById("cam-rig");
     let dragging = false, lastX = 0, lastY = 0;
     let rotY = -10, rotX = 0, zoomZ = 2.85;
+    let pinchStartDist = 0, pinchStartZoom = 2.85;
 
+    function getTouchDist(t1, t2) {
+      return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    }
+    function applyZoom() {
+      camRig.setAttribute("position", `0 1.05 ${zoomZ.toFixed(2)}`);
+    }
     function startDrag(x, y) { dragging = true; lastX = x; lastY = y; }
     function moveDrag(x, y) {
       if (!dragging) return;
@@ -231,23 +238,45 @@
     });
     window.addEventListener("mousemove", (e) => moveDrag(e.clientX, e.clientY));
     window.addEventListener("mouseup", endDrag);
+    stage.addEventListener("wheel", (e) => {
+      if (e.target.closest(".formula-card")) return;
+      zoomZ = Math.max(1.5, Math.min(5.0, zoomZ + (e.deltaY > 0 ? 0.25 : -0.25)));
+      applyZoom();
+    }, { passive: true });
 
     stage.addEventListener("touchstart", (e) => {
-      if (e.target.closest(".formula-card")) return;
-      if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY);
-    });
+      if (e.target && e.target.closest && e.target.closest(".formula-card")) return;
+      if (e.touches.length === 1) {
+        startDrag(e.touches[0].clientX, e.touches[0].clientY);
+      } else if (e.touches.length === 2) {
+        dragging = false;
+        pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+        pinchStartZoom = zoomZ;
+      }
+    }, { passive: false });
     window.addEventListener("touchmove", (e) => {
-      if (dragging && e.touches.length === 1) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
-    });
-    window.addEventListener("touchend", endDrag);
+      if (e.touches.length === 1 && dragging) {
+        e.preventDefault();
+        moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+      } else if (e.touches.length === 2 && pinchStartDist > 0) {
+        e.preventDefault();
+        const curDist = getTouchDist(e.touches[0], e.touches[1]);
+        zoomZ = Math.max(1.5, Math.min(5.0, pinchStartZoom * (pinchStartDist / curDist)));
+        applyZoom();
+      }
+    }, { passive: false });
+    window.addEventListener("touchend", (e) => {
+      if (e.touches.length < 2) pinchStartDist = 0;
+      if (e.touches.length === 0) endDrag();
+    }, { passive: true });
 
     document.getElementById("zoomInBtn").addEventListener("click", () => {
-      zoomZ = Math.max(1.8, zoomZ - 0.35);
-      camRig.setAttribute("position", `0 1.05 ${zoomZ.toFixed(2)}`);
+      zoomZ = Math.max(1.5, zoomZ - 0.35);
+      applyZoom();
     });
     document.getElementById("zoomOutBtn").addEventListener("click", () => {
-      zoomZ = Math.min(4.8, zoomZ + 0.35);
-      camRig.setAttribute("position", `0 1.05 ${zoomZ.toFixed(2)}`);
+      zoomZ = Math.min(5.0, zoomZ + 0.35);
+      applyZoom();
     });
 
     const pressBtn = document.getElementById("pressBtn");
@@ -266,7 +295,7 @@
       document.getElementById("lblOutput").textContent = en ? "Output Force (F₂)" : "Daya Output (F₂)";
       document.getElementById("lblLift").textContent = en ? "Travel (d₁ → d₂)" : "Anjakan (d₁ → d₂)";
       document.getElementById("sliderLbl").textContent = en ? "Adjust Input F₁:" : "Ubah Daya Input F₁:";
-      document.getElementById("dragHint").textContent = en ? "🖱️ / 👆 Drag to rotate 3D model 360°" : "🖱️ / 👆 Seret untuk pusing model 360°";
+      document.getElementById("dragHint").textContent = en ? "👆 1 finger rotate 360° • 🤏 2 finger pinch zoom" : "👆 1 jari pusing 360° • 🤏 2 jari cubit zoom";
       document.getElementById("formulaNote").textContent = en
         ? "Pressure applied to an enclosed fluid is transmitted uniformly in all directions."
         : "Tekanan dikenakan ke atas cecair tertutup dipindahkan secara seragam ke semua arah.";
