@@ -4,21 +4,21 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:," />
-  <title>Portal WebAR — Sains Kejuruteraan DBS10072 (Prinsip Pascal)</title>
+  <title>Portal AR &amp; 3D Interaktif — Sains Kejuruteraan DBS10072</title>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
     body {
-      margin: 0; padding: 0; background: #f8fafc; color: #0f172a; line-height: 1.6;
+      margin: 0; padding: 0; background: #f8fafc; color: #0f172a; line-height: 1.55;
       min-height: 100dvh; display: flex; flex-direction: column;
     }
     .hero {
       background: linear-gradient(135deg, #0a2540 0%, #0f3d5e 60%, #065f46 100%);
-      color: #fff; padding: 24px 18px 28px; border-bottom: 5px solid #10b981;
+      color: #fff; padding: 22px 18px 26px; border-bottom: 5px solid #10b981;
     }
-    .container { max-width: 960px; margin: 0 auto; padding: 0 16px; width: 100%; }
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 16px; width: 100%; }
     .hero-top {
       display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .badge {
       background: rgba(16, 185, 129, 0.22); border: 1px solid rgba(52, 211, 153, 0.55);
@@ -28,49 +28,63 @@
       background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255,255,255,0.3);
       padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer;
     }
-    .hero h1 { margin: 0; font-size: 24px; letter-spacing: -0.02em; }
-    .hero p { margin: 8px 0 0; color: #cbd5e1; font-size: 14px; max-width: 720px; }
+    .hero h1 { margin: 0; font-size: 23px; letter-spacing: -0.02em; }
+    .hero p { margin: 7px 0 0; color: #cbd5e1; font-size: 13.5px; max-width: 760px; }
 
-    main.container { flex: 1; padding-bottom: 24px; }
+    main.container { flex: 1; padding-bottom: 26px; }
 
-    .grid-2 {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px;
-      margin-top: 22px;
+    /* Bar Pantas 1 Kamera AR Untuk Semua Topik */
+    .quick-ar-bar {
+      margin-top: 18px; background: #fff; border: 2px solid #10b981; border-radius: 16px;
+      padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+      box-shadow: 0 6px 20px rgba(5, 150, 105, 0.10);
     }
-    .card {
-      background: #fff; border: 1px solid #cbd5e1; border-radius: 16px;
-      padding: 20px; box-shadow: 0 6px 22px rgba(10, 37, 64, 0.07);
+    .quick-ar-bar h2 { margin: 0 0 4px; font-size: 17px; color: #0a2540; }
+    .quick-ar-bar p { margin: 0; font-size: 13px; color: #475569; }
+    .btn-cam-big {
+      display: inline-block; text-decoration: none; padding: 13px 20px; border-radius: 12px;
+      background: linear-gradient(135deg, #059669, #0284c7); color: #fff;
+      font-weight: 800; font-size: 14px; white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(5, 150, 105, 0.35);
+    }
+
+    /* Grid 6 Topik */
+    .section-heading {
+      margin: 22px 0 12px; font-size: 15px; font-weight: 800; color: #0a2540;
+      text-transform: uppercase; letter-spacing: 0.03em;
+    }
+    .grid-6 {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(295px, 1fr)); gap: 14px;
+    }
+    .t-card {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 14px;
+      padding: 16px; box-shadow: 0 4px 16px rgba(10, 37, 64, 0.05);
       display: flex; flex-direction: column; justify-content: space-between;
+      border-top: 4px solid #0284c7;
     }
-    .card h2 { margin: 0 0 8px; font-size: 18px; color: #0a2540; }
-    .card p { margin: 0 0 16px; font-size: 14px; color: #475569; }
-    .btn {
-      display: inline-block; text-align: center; text-decoration: none;
-      padding: 13px 18px; border-radius: 11px; font-weight: 800; font-size: 14px;
-      color: #fff; background: #0a2540; transition: transform 0.15s;
+    .t-card.highlight { border-top-color: #059669; }
+    .t-head {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;
     }
-    .btn:hover { transform: translateY(-1px); }
-    .btn.emerald { background: linear-gradient(135deg, #059669, #0284c7); }
-
-    /* Kad Ringkasan Formula Pelajar */
-    .formula-banner {
-      background: #fff; border: 1px solid #cbd5e1; border-left: 5px solid #059669;
-      border-radius: 14px; padding: 16px 20px; margin-top: 18px;
-      box-shadow: 0 4px 14px rgba(10, 37, 64, 0.05);
+    .t-tag {
+      font-size: 10.5px; font-weight: 800; color: #047857; background: #ecfdf5;
+      padding: 3px 9px; border-radius: 999px; border: 1px solid #a7f3d0;
     }
-    .formula-banner h3 { margin: 0 0 8px; font-size: 15px; color: #0a2540; }
-    .formula-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;
-      margin-top: 10px;
+    .t-mid {
+      font-size: 10.5px; font-weight: 700; color: #475569; font-family: monospace;
     }
-    .f-pill {
-      background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px;
-      padding: 8px 12px; font-size: 12.5px; color: #064e3b;
+    .t-card h3 { margin: 0 0 6px; font-size: 16px; color: #0a2540; }
+    .t-card p { margin: 0 0 14px; font-size: 12.5px; color: #475569; }
+    .btn-row { display: flex; gap: 8px; }
+    .btn-sm {
+      flex: 1; text-align: center; text-decoration: none; padding: 9px 10px;
+      border-radius: 9px; font-weight: 700; font-size: 12px; color: #fff;
     }
-    .f-pill code { font-family: Consolas, monospace; font-weight: 800; font-size: 13px; display: block; color: #047857; }
+    .btn-ar { background: linear-gradient(135deg, #059669, #0284c7); }
+    .btn-3d { background: #0a2540; }
 
     footer {
-      text-align: center; font-size: 12px; color: #64748b; padding: 16px;
+      text-align: center; font-size: 12px; color: #64748b; padding: 14px;
       border-top: 1px solid #e2e8f0; background: #fff;
     }
   </style>
@@ -79,61 +93,28 @@
   <header class="hero">
     <div class="container">
       <div class="hero-top">
-        <span class="badge">DBS10072 SAINS KEJURUTERAAN • TOPIK 5: PRINSIP PASCAL</span>
+        <span class="badge">DBS10072 SAINS KEJURUTERAAN • GALERI AR &amp; SIMULASI 3D</span>
         <button id="langToggle" class="lang-btn">🌐 Bahasa: BM</button>
       </div>
-      <h1 id="heroTitle">Jek Hidraulik Prinsip Pascal (AR &amp; 3D Interaktif)</h1>
+      <h1 id="heroTitle">Makmal Maya Sains Kejuruteraan (Topik 1 – Topik 6)</h1>
       <p id="heroSub">
-        Pilih salah satu mod pembelajaran interaktif di bawah untuk melihat bagaimana daya kecil mampu mengangkat beban kereta yang berat melalui tekanan bendalir tertutup.
+        Imbas marker AR di mana-mana muka surat buku menggunakan satu Kamera AR, atau pilih topik di bawah untuk meneroka simulasi 3D secara terus tanpa marker.
       </p>
     </div>
   </header>
 
   <main class="container">
-    <!-- 2 Mod Pilihan Pelajar -->
-    <div class="grid-2">
-      <div class="card" style="border-top: 5px solid #059669;">
-        <div>
-          <h2 id="c1Title">📷 Mod 1: Kamera AR (Imbas Marker Buku)</h2>
-          <p id="c1Desc">
-            Gunakan kamera telefon anda dan halakan ke petak <b>Marker AR</b> di dalam buku teks. Model 3D Jek Hidraulik dan Kereta Bengkel akan muncul secara nyata di atas halaman buku!
-          </p>
-        </div>
-        <a href="./ar_kamera.html" class="btn emerald" id="c1Btn">Lancarkan Kamera AR ➡️</a>
+    <!-- Pelancar Kamera AR Tunggal (Detect semua ID 1–6) -->
+    <div class="quick-ar-bar">
+      <div>
+        <h2 id="camBarTitle">📷 Satu Kamera AR Untuk Semua 6 Topik (ID 1 – ID 6)</h2>
+        <p id="camBarSub">Tak perlu imbas QR berulang kali! Buka kamera ini sekali dan halakan ke mana-mana marker di dalam buku.</p>
       </div>
-
-      <div class="card" style="border-top: 5px solid #0284c7;">
-        <div>
-          <h2 id="c2Title">🧊 Mod 2: Simulasi 3D Interaktif (Tanpa Marker)</h2>
-          <p id="c2Desc">
-            Terokai model 3D Jek Hidraulik terus pada skrin tanpa perlu mengimbas kertas. Pusing objek 360°, tekan omboh kecil, dan ubah daya <i>F₁</i> untuk menguji Contoh 5.4 &amp; 5.5.
-          </p>
-        </div>
-        <a href="./simulasi_3d.html" class="btn" id="c2Btn">Buka Simulasi 3D ➡️</a>
-      </div>
+      <a href="./ar_kamera.html" class="btn-cam-big" id="camBarBtn">Lancarkan Kamera AR ➡️</a>
     </div>
 
-    <!-- Nota Pantas Pelajar -->
-    <section class="formula-banner">
-      <h3 id="fTitle">📐 Nota Pantas Prinsip Pascal (Topik 5)</h3>
-      <div id="fDesc" style="font-size: 13.5px; color: #334155;">
-        Tekanan yang dikenakan ke atas cecair tertutup dipindahkan secara seragam dengan magnitud yang sama ke semua arah di seluruh cecair tersebut.
-      </div>
-      <div class="formula-grid">
-        <div class="f-pill">
-          <span id="fp1">Keseimbangan Tekanan:</span>
-          <code>P₁ = P₂ ⇒ F₁ / A₁ = F₂ / A₂</code>
-        </div>
-        <div class="f-pill">
-          <span id="fp2">Keabadian Isi Padu (Jarak Omboh):</span>
-          <code>A₁ × d₁ = A₂ × d₂</code>
-        </div>
-        <div class="f-pill">
-          <span id="fp3">Nisbah Diameter Omboh Bulat:</span>
-          <code>F₂ / F₁ = (D₂ / D₁)²</code>
-        </div>
-      </div>
-    </section>
+    <div class="section-heading" id="secHeading">Pilih Topik Pembelajaran (Mod Kamera AR atau Mod 3D Tanpa Marker):</div>
+    <div class="grid-6" id="topicGrid"></div>
   </main>
 
   <footer>
@@ -141,39 +122,59 @@
   </footer>
 
   <script>
+    const CARDS = [
+      { id: 1, tagMs: "TOPIK 1", tagEn: "TOPIC 1", titleMs: "Tolok Skru Mikrometer (0.01 mm)", titleEn: "Micrometer Screw Gauge (0.01 mm)", descMs: "Pusing bidal 3D untuk mengapit objek ujian, baca skala utama + bidal, dan uji ralat sifar.", descEn: "Rotate the 3D thimble to clamp the test rod, read main + thimble scales, and check zero error." },
+      { id: 2, tagMs: "TOPIK 2", tagEn: "TOPIC 2", titleMs: "Gerakan Linear: Brek Kereta (SUVAT)", titleEn: "Linear Motion: Car Braking (SUVAT)", descMs: "Ubah halaju awal u dan lihat bagaimana jarak brek s meningkat secara kuasa dua.", descEn: "Adjust initial velocity u and observe how braking distance s scales quadratically." },
+      { id: 3, tagMs: "TOPIK 3", tagEn: "TOPIC 3", titleMs: "Lif & Daya Tindak Balas Normal (R)", titleEn: "Elevator & Normal Force (R)", descMs: "Pecut lif ke atas atau ke bawah untuk melihat perubahan bacaan penimbang R berbanding berat mg.", descEn: "Accelerate the lift up or down and watch scale reading R change against weight mg." },
+      { id: 4, tagMs: "TOPIK 4", tagEn: "TOPIC 4", titleMs: "Roller Coaster: Keabadian Tenaga", titleEn: "Roller Coaster: Energy Conservation", descMs: "Lancar gerabak 3D merentasi trek berbukit dan perhati pertukaran Ep ke Ek serta kesan geseran.", descEn: "Launch the 3D coaster cart across hills and watch Ep convert into Ek with optional friction." },
+      { id: 5, tagMs: "TOPIK 5", tagEn: "TOPIC 5", titleMs: "Prinsip Pascal: Jek Hidraulik", titleEn: "Pascal's Principle: Hydraulic Jack", descMs: "Tekan omboh kecil A₁ untuk memindahkan tekanan seragam dan mengangkat beban kereta F₂.", descEn: "Press small piston A₁ to transmit uniform fluid pressure and lift the heavy car F₂.", hl: true },
+      { id: 6, tagMs: "TOPIK 6", tagEn: "TOPIC 6", titleMs: "Kalorimetri & Pemindahan Haba", titleEn: "Calorimetry & Heat Transfer", descMs: "Rendam blok logam panas ke dalam air sejuk untuk melihat aliran haba hingga suhu keseimbangan.", descEn: "Submerge a glowing hot metal block into water to observe heat transfer to thermal equilibrium." }
+    ];
+
     let lang = "ms";
-    document.getElementById("langToggle").addEventListener("click", () => {
-      lang = lang === "ms" ? "en" : "ms";
+    function render() {
       const en = lang === "en";
       document.getElementById("langToggle").textContent = en ? "🌐 Language: EN" : "🌐 Bahasa: BM";
       document.getElementById("heroTitle").textContent = en
-        ? "Pascal's Principle Hydraulic Jack (Interactive AR & 3D)"
-        : "Jek Hidraulik Prinsip Pascal (AR & 3D Interaktif)";
+        ? "Engineering Science Virtual Lab (Topics 1 – 6)"
+        : "Makmal Maya Sains Kejuruteraan (Topik 1 – Topik 6)";
       document.getElementById("heroSub").textContent = en
-        ? "Choose one of the interactive learning modes below to visualize how a small input force lifts a heavy vehicle through enclosed fluid pressure."
-        : "Pilih salah satu mod pembelajaran interaktif di bawah untuk melihat bagaimana daya kecil mampu mengangkat beban kereta yang berat melalui tekanan bendalir tertutup.";
-      document.getElementById("c1Title").textContent = en
-        ? "📷 Mode 1: AR Camera (Scan Book Marker)"
-        : "📷 Mod 1: Kamera AR (Imbas Marker Buku)";
-      document.getElementById("c1Desc").innerHTML = en
-        ? "Point your phone camera at the <b>AR Marker</b> inside the textbook page. The 3D Hydraulic Jack and Car model will appear directly above the page!"
-        : "Gunakan kamera telefon anda dan halakan ke petak <b>Marker AR</b> di dalam buku teks. Model 3D Jek Hidraulik dan Kereta Bengkel akan muncul secara nyata di atas halaman buku!";
-      document.getElementById("c1Btn").textContent = en ? "Launch AR Camera ➡️" : "Lancarkan Kamera AR ➡️";
-      document.getElementById("c2Title").textContent = en
-        ? "🧊 Mode 2: Interactive 3D Simulator (No Marker)"
-        : "🧊 Mod 2: Simulasi 3D Interaktif (Tanpa Marker)";
-      document.getElementById("c2Desc").innerHTML = en
-        ? "Explore the 3D Hydraulic Jack directly on your screen without scanning paper. Rotate 360°, press the small piston, and adjust <i>F₁</i> for Examples 5.4 &amp; 5.5."
-        : "Terokai model 3D Jek Hidraulik terus pada skrin tanpa perlu mengimbas kertas. Pusing objek 360°, tekan omboh kecil, dan ubah daya <i>F₁</i> untuk menguji Contoh 5.4 &amp; 5.5.";
-      document.getElementById("c2Btn").textContent = en ? "Open 3D Simulator ➡️" : "Buka Simulasi 3D ➡️";
-      document.getElementById("fTitle").textContent = en ? "📐 Quick Reference: Pascal's Principle (Topic 5)" : "📐 Nota Pantas Prinsip Pascal (Topik 5)";
-      document.getElementById("fDesc").textContent = en
-        ? "Pressure applied to an enclosed fluid is transmitted uniformly with equal magnitude in all directions throughout the fluid."
-        : "Tekanan yang dikenakan ke atas cecair tertutup dipindahkan secara seragam dengan magnitud yang sama ke semua arah di seluruh cecair tersebut.";
-      document.getElementById("fp1").textContent = en ? "Pressure Transmission:" : "Keseimbangan Tekanan:";
-      document.getElementById("fp2").textContent = en ? "Volume Conservation (Stroke):" : "Keabadian Isi Padu (Jarak Omboh):";
-      document.getElementById("fp3").textContent = en ? "Circular Piston Diameter Ratio:" : "Nisbah Diameter Omboh Bulat:";
+        ? "Scan any AR marker page in your textbook using a single AR Camera, or pick any topic below for markerless 3D simulation."
+        : "Imbas marker AR di mana-mana muka surat buku menggunakan satu Kamera AR, atau pilih topik di bawah untuk meneroka simulasi 3D secara terus tanpa marker.";
+      document.getElementById("camBarTitle").textContent = en
+        ? "📷 One AR Camera for All 6 Topics (ID 1 – ID 6)"
+        : "📷 Satu Kamera AR Untuk Semua 6 Topik (ID 1 – ID 6)";
+      document.getElementById("camBarSub").textContent = en
+        ? "No need to rescan QR codes! Open this camera once and point it at any topic marker in the book."
+        : "Tak perlu imbas QR berulang kali! Buka kamera ini sekali dan halakan ke mana-mana marker di dalam buku.";
+      document.getElementById("camBarBtn").textContent = en ? "Launch AR Camera ➡️" : "Lancarkan Kamera AR ➡️";
+      document.getElementById("secHeading").textContent = en
+        ? "Select Topic (AR Camera Mode or Markerless 3D Mode):"
+        : "Pilih Topik Pembelajaran (Mod Kamera AR atau Mod 3D Tanpa Marker):";
+
+      document.getElementById("topicGrid").innerHTML = CARDS.map(c => `
+        <article class="t-card ${c.hl ? "highlight" : ""}">
+          <div>
+            <div class="t-head">
+              <span class="t-tag">${en ? c.tagEn : c.tagMs}</span>
+              <span class="t-mid">Marker ID: ${c.id}</span>
+            </div>
+            <h3>${en ? c.titleEn : c.titleMs}</h3>
+            <p>${en ? c.descEn : c.descMs}</p>
+          </div>
+          <div class="btn-row">
+            <a href="./ar_kamera.html?topik=${c.id}" class="btn-sm btn-ar">${en ? "📷 AR Camera" : "📷 Kamera AR"}</a>
+            <a href="./simulasi_3d.html?topik=${c.id}" class="btn-sm btn-3d">${en ? "🧊 3D Mode" : "🧊 Simulasi 3D"}</a>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    document.getElementById("langToggle").addEventListener("click", () => {
+      lang = lang === "ms" ? "en" : "ms";
+      render();
     });
+    render();
   </script>
 </body>
 </html>

@@ -1,46 +1,58 @@
-# ELEMEN REALITI TERIMBUH (WebAR) — BUKU SAINS KEJURUTERAAN (DBS10072 V181126)
-## Topik 5: Prinsip Pascal — Jek Hidraulik Industri (PDF M/S 35 • Label Kaki 33/47)
+# ELEMEN REALITI TERIMBUH (WebAR) — BUKU SAINS KEJURUTERAAN (DBS10072)
+## Suite Lengkap 6 Topik Interaktif 3D & WebAR (Marker Barcode ID 1 – 6)
 
 Folder ini dibangunkan secara berasingan tanpa mengusik sebarang fail asal di dalam `EBOOK_sains_DBS10072/`.
 
 ---
 
-## 1. Struktur Fail & Fungsi
+## 1. Senarai 6 Topik & Marker ID
 
-```
+| ID Marker | Topik Buku | Simulasi Interaktif 3D & Fizik | Fail Kad Canva Siap QR |
+| :---: | :--- | :--- | :--- |
+| **ID 1** | **Topik 1:** Pengukuran | Tolok Skru Mikrometer (ketepatan 0.01 mm) | `Kad_Marker_Topik1_Mikrometer_SIAP_QR.png` |
+| **ID 2** | **Topik 2:** Kinematik | Jarak Brek Kereta & Graf Halaju-Masa (SUVAT) | `Kad_Marker_Topik2_Kinematik_SIAP_QR.png` |
+| **ID 3** | **Topik 3:** Dinamik | Daya Normal Lif Bergerak (`R = m(g ± a)`) | `Kad_Marker_Topik3_Dinamik_Lif_SIAP_QR.png` |
+| **ID 4** | **Topik 4:** Kerja, Tenaga & Kuasa | Keabadian Tenaga *Roller Coaster* (`mgh` ⇄ `½mv²`) | `Kad_Marker_Topik4_Tenaga_RollerCoaster_SIAP_QR.png` |
+| **ID 5** | **Topik 5:** Cecair & Hidraulik | Jek Hidraulik Prinsip Pascal (`F2 = F1 × A2/A1`) | `Kad_Marker_Topik5_Pascal_Hidraulik_SIAP_QR.png` |
+| **ID 6** | **Topik 6:** Haba & Suhu | Pemindahan Haba & Kalorimetri (`Q = mcΔθ`) | `Kad_Marker_Topik6_Haba_Kalorimetri_SIAP_QR.png` |
+
+---
+
+## 2. Aliran Penggunaan Pelajar (Imbas QR Sekali Sahaja!)
+
+- **Pelajar hanya perlu imbas QR sekali** untuk membuka portal atau kamera WebAR (`ar_kamera.html`).
+- **Satu kamera WebAR yang sama mengesan semua 6 marker (ID 1 hingga ID 6) secara automatik** tanpa perlu keluar masuk atau tukar pautan bagi setiap muka surat!
+- Ciri kestabilan terbina: **Auto-Kekal (kunci skrin selepas kesan)**, **Auto-Sudut (meja rata atau buku tegak)**, **Pusing 360° (1 jari)**, dan **Cubit untuk Zoom (2 jari)**.
+
+---
+
+## 3. Struktur Fail Utama
+
+```text
 EBOOK_sains_DBS10072_AR/
-├── index.html                        # Portal Utama WebAR (Dwibahasa BM/EN)
-├── ar_kamera.html                    # Mod Kamera WebAR (AR.js Barcode ID: 5)
-├── simulasi_3d.html                  # Mod Simulasi 3D Interaktif 360° (Tanpa Marker)
+├── index.html                        # Portal Pelajar (Mod 1 Kamera AR & Mod 2 Simulasi 3D)
+├── ar_kamera.html                    # Kamera WebAR Tunggal (Mengesan Barcode ID 1–6)
+├── simulasi_3d.html                  # Mod Simulasi 3D Tanpa Marker (?topik=1..6)
+├── .nojekyll                          # Konfigurasi GitHub Pages
 ├── START_AR_SERVER.bat               # Lancar pelayan tempatan http://localhost:8080
 ├── js/
-│   └── pascal_3d_scene.js            # Enjin model 3D Jek Hidraulik, kereta & fizik Pascal
-├── libs/                             # Pustaka tempatan luar talian (A-Frame 1.5, AR.js 3.4.8, QRCode)
-├── assets/                           # Buku terbaru V181126 yang dimuat naik pengguna
-└── 01_MARKER_UNTUK_MASUK_BUKU/       # Aset Marker sedia masuk ke dalam Canva / buku
-    ├── Kad_Marker_AR_Pascal_Kompak_V181126.png # Kad kompak muat tepat di ruang kanan Contoh 5.5
-    ├── Kad_Marker_AR_Pascal_V181126.png        # Kad penuh lebar (1080×620 px)
-    ├── Kad_Marker_AR_Pascal_V181126_Cetak.pdf  # Helaian ujian cetakan A4
-    ├── marker_3x3_hamming_id5_clean.png        # Gambar marker mentah dengan sempadan putih bersih
-    └── Penjana_QR_dan_Kad_Marker.html          # Alat masukkan Kod QR pautan anda ke dalam kad PNG
+│   └── physics_scenes.js             # Enjin 3D & pengiraan fizik semua 6 topik (60fps)
+├── libs/                             # Pustaka tempatan (A-Frame 1.5.0, AR.js 3.4.8, QRCode)
+└── 01_MARKER_UNTUK_MASUK_BUKU/       # Set kad Canva siap QR & helaian cetakan PDF
+    ├── Kad_Marker_Topik1_Mikrometer_SIAP_QR.png
+    ├── Kad_Marker_Topik2_Kinematik_SIAP_QR.png
+    ├── Kad_Marker_Topik3_Dinamik_Lif_SIAP_QR.png
+    ├── Kad_Marker_Topik4_Tenaga_RollerCoaster_SIAP_QR.png
+    ├── Kad_Marker_Topik5_Pascal_Hidraulik_SIAP_QR.png
+    ├── Kad_Marker_Topik6_Haba_Kalorimetri_SIAP_QR.png
+    ├── Semua_6_Marker_AR_DBS10072_Cetak.pdf
+    ├── marker_3x3_hamming_id{1..6}_clean.png
+    └── Penjana_QR_dan_Kad_Marker.html
 ```
 
 ---
 
-## 2. Cara Masukkan Marker ke Dalam Buku Sains (Muka Surat 29)
+## 4. Tip Penting Masuk ke Dalam Canva & Hosting GitHub Pages
 
-1. Muat naik keseluruhan folder `EBOOK_sains_DBS10072_AR` ke mana-mana hosting statik percuma seperti **Netlify Drop (`https://app.netlify.com/drop`)** atau **GitHub Pages** supaya telefon pelajar boleh membuka kamera melalui pautan **HTTPS**.
-2. Salin pautan HTTPS yang diberikan (contoh: `https://nama-projek.netlify.app/ar_kamera.html`).
-3. Buka fail `01_MARKER_UNTUK_MASUK_BUKU/Penjana_QR_dan_Kad_Marker.html`, tampal pautan anda, klik **Kemaskini Kad & QR**, kemudian klik **Muat Turun Kad PNG (300 DPI)**.
-4. Masukkan imej kad PNG tersebut ke ruang kosong pada **Muka Surat 29 (Prinsip Pascal)** di dalam Canva atau fail e-buku Sains anda.
-
-> **Penting:** Semasa memasukkan kad atau marker ke dalam Canva/buku, **jangan crop tepi putih** di sekeliling kotak hitam marker kerana enjin AR memerlukan sempadan putih (*quiet zone*) tersebut untuk mengesan bucu marker.
-
----
-
-## 3. Cara Menguji Sekarang di Komputer
-
-1. Klik dua kali **`START_AR_SERVER.bat`**.
-2. Pelayar web akan membuka `http://localhost:8080/index.html`.
-3. Pilih **Mod 1: Kamera WebAR** untuk menguji pengimbasan marker (cetak `Kad_Marker_AR_Pascal_MS29_Cetak.pdf` atau paparkan `marker_3x3_hamming_id5_clean.png` pada skrin telefon di hadapan webcam komputer).
-4. Atau pilih **Mod 2: Simulasi 3D Interaktif** untuk melihat dan mengawal animasi Jek Hidraulik 3D secara terus tanpa kamera!
+1. **Jangan crop sempadan putih** (*quiet zone*) di sekeliling kotak hitam marker supaya enjin AR dapat mengesan keempat-empat bucu dengan pantas.
+2. Apabila mengemas kini repositori GitHub Pages, muat naik fail web terkini sahaja (`index.html`, `ar_kamera.html`, `simulasi_3d.html`, `js/physics_scenes.js`, dan folder aset/libs/marker) — elakkan memuat naik PDF buku bersaiz > 25 MB atau fail sistem `desktop.ini`.
