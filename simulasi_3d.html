@@ -157,13 +157,13 @@
 
     <a-scene embedded vr-mode-ui="enabled: false" renderer="antialias: true; colorManagement: true;">
       <a-sky color="#061224"></a-sky>
-      <a-entity id="turntable" position="0 0 0" rotation="0 -10 0">
+      <a-entity id="turntable" position="0 0 0" rotation="0 -6 0">
         <a-circle position="0 0 0" rotation="-90 0 0" radius="1.85" material="color: #0f172a; metalness: 0.35; roughness: 0.65"></a-circle>
         <a-ring position="0 0.005 0" rotation="-90 0 0" radius-inner="1.80" radius-outer="1.85" material="color: #10b981; emissive: #059669; emissiveIntensity: 0.55"></a-ring>
         <a-entity id="sim-model-root"></a-entity>
       </a-entity>
-      <a-entity id="cam-rig" position="0 1.05 2.85" rotation="-3 0 0">
-        <a-camera look-controls="enabled: false" wasd-controls="enabled: false"></a-camera>
+      <a-entity id="cam-rig" position="0 1.18 2.62" rotation="-5 0 0">
+        <a-camera position="0 0 0" look-controls="enabled: false" wasd-controls="enabled: false"></a-camera>
       </a-entity>
     </a-scene>
   </main>
@@ -217,14 +217,14 @@
 
     // 1-Jari Pusing 360 & 2-Jari Pinch-to-Zoom
     let dragging = false, lastX = 0, lastY = 0;
-    let rotY = -10, rotX = 0, zoomZ = 2.85;
-    let pinchStartDist = 0, pinchStartZoom = 2.85;
+    let rotY = -6, rotX = 0, zoomZ = 2.62;
+    let pinchStartDist = 0, pinchStartZoom = 2.62;
 
     function getTouchDist(t1, t2) { return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY); }
-    function applyZoom() { camRig.setAttribute("position", `0 1.05 ${zoomZ.toFixed(2)}`); }
+    function applyZoom() { camRig.setAttribute("position", `0 1.18 ${zoomZ.toFixed(2)}`); }
     function resetCamera() {
-      rotY = -10; rotX = 0; zoomZ = 2.85;
-      turntable.setAttribute("rotation", "0 -10 0");
+      rotY = -6; rotX = 0; zoomZ = 2.62;
+      turntable.setAttribute("rotation", "0 -6 0");
       applyZoom();
     }
     function startDrag(x, y) { dragging = true; lastX = x; lastY = y; }
