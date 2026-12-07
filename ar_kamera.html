@@ -9,7 +9,7 @@
   <script src="./libs/aframe-ar.js"></script>
   <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
-    html, body { margin: 0; padding: 0; overflow: hidden; width: 100%; height: 100%; background: #000; }
+    html, body { margin: 0; padding: 0; overflow: hidden; width: 100%; height: 100%; background: transparent !important; }
 
     /* Top HUD Bar */
     .hud-top {
@@ -93,6 +93,46 @@
       font-size: 11px; color: #cbd5e1;
     }
     .slider-row input[type=range] { flex: 1; accent-color: #38bdf8; }
+
+    /* Kotak Panduan Imbasan (Viewfinder Reticle Seperti Pengimbas QR) */
+    #scanReticle {
+      position: fixed; inset: 0; z-index: 9990;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      pointer-events: none; transition: opacity 0.35s ease;
+      padding-bottom: 70px;
+    }
+    #scanReticle.hidden-reticle { opacity: 0; }
+    .reticle-box {
+      position: relative; width: 220px; height: 220px;
+      border-radius: 16px;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.32);
+    }
+    .reticle-corner {
+      position: absolute; width: 34px; height: 34px;
+      border-color: #38bdf8; border-style: solid; border-width: 0;
+    }
+    .rc-tl { top: 0; left: 0; border-top-width: 5px; border-left-width: 5px; border-top-left-radius: 14px; }
+    .rc-tr { top: 0; right: 0; border-top-width: 5px; border-right-width: 5px; border-top-right-radius: 14px; }
+    .rc-bl { bottom: 0; left: 0; border-bottom-width: 5px; border-left-width: 5px; border-bottom-left-radius: 14px; }
+    .rc-br { bottom: 0; right: 0; border-bottom-width: 5px; border-right-width: 5px; border-bottom-right-radius: 14px; }
+    .scan-laser {
+      position: absolute; left: 10px; right: 10px; height: 3px;
+      background: linear-gradient(90deg, transparent, #34d399, #38bdf8, #34d399, transparent);
+      box-shadow: 0 0 12px #34d399;
+      animation: laserSweep 2.1s ease-in-out infinite;
+    }
+    @keyframes laserSweep {
+      0% { top: 14px; opacity: 0.4; }
+      50% { top: 202px; opacity: 1; }
+      100% { top: 14px; opacity: 0.4; }
+    }
+    .reticle-hint {
+      margin-top: 14px; background: rgba(10, 37, 64, 0.90);
+      color: #f8fafc; padding: 7px 14px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; text-align: center;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+    }
   </style>
 </head>
 <body>
@@ -112,6 +152,18 @@
     </div>
   </div>
 
+  <!-- Kotak Sasaran Imbasan Kamera (Hilang automatik bila marker dijumpai) -->
+  <div id="scanReticle">
+    <div class="reticle-box">
+      <div class="reticle-corner rc-tl"></div>
+      <div class="reticle-corner rc-tr"></div>
+      <div class="reticle-corner rc-bl"></div>
+      <div class="reticle-corner rc-br"></div>
+      <div class="scan-laser"></div>
+    </div>
+    <div class="reticle-hint" id="reticleHint">🎯 Letakkan petak MARKER ID 5 di dalam kotak ini</div>
+  </div>
+
   <!-- HUD Atas -->
   <div class="hud-top">
     <a href="./index.html" class="pill">⬅️ <span id="backTxt">Portal</span></a>
@@ -120,32 +172,62 @@
       <span id="statusTxt">Halakan kamera ke Marker ID 5</span>
     </div>
     <div style="display: flex; gap: 5px; flex-wrap: wrap;">
-      <button id="pinBtn" class="btn-sm" title="Kunci posisi model supaya tak hilang bila kamera bergerak">📌 Kunci AR</button>
-      <button id="tiltBtn" class="btn-sm" title="Tukar orientasi model (meja rata vs skrin menegak)">🔄 Meja Rata</button>
+      <button id="rescanBtn" class="btn-sm" title="Imbas semula kedudukan marker">🔄 Imbas Semula</button>
+      <button id="pinBtn" class="btn-sm pinned" title="Kekalkan model di skrin walaupun kamera didekatkan">📌 Auto-Kekal: ON</button>
+      <button id="tiltBtn" class="btn-sm" title="Tukar sudut 3D (Auto / Meja / Skrin)">📐 Auto-Sudut</button>
       <button id="langBtn" class="btn-sm">BM / EN</button>
     </div>
   </div>
 
   <script>
     /**
-     * Komponen Penstabil AR (Anti-Flicker + Low-Pass Smoothing + Grace Period 1.8s + Kunci Posisi)
-     * Mengelakkan model 3D berkelip atau bergetar apabila kamera bergerak sedikit.
+     * Komponen Penstabil AR v2.2:
+     * 1. Auto-Kekal (ON secara lalai): Bila marker dijumpai sekali, model KEKAL aktif walaupun kamera didekatkan!
+     * 2. Auto-Sudut Pintar: Mengesan secara automatik sama ada buku baring di meja atau tegak di skrin komputer.
+     * 3. Low-Pass Filter (Lerp + Slerp) supaya bebas getaran.
      */
     AFRAME.registerComponent("stabilized-follower", {
       schema: {
         target: { type: "selector" },
-        graceMs: { type: "number", default: 1800 },
-        lerpFactor: { type: "number", default: 0.20 }
+        lerpFactor: { type: "number", default: 0.16 }
       },
       init: function () {
         this.isVisible = false;
-        this.isPinned = false;
-        this.hasEverTracked = false;
+        this.autoHold = true;     // Kekal aktif bila dekatkan kamera
+        this.hasLockedPose = false;
         this.lastSeenTime = 0;
+        this.tiltMode = "auto";   // "auto" | "flat" | "upright"
         this.el.object3D.visible = false;
         this.targetPos = new THREE.Vector3();
         this.targetQuat = new THREE.Quaternion();
         this.targetScale = new THREE.Vector3(1, 1, 1);
+        this.zAxis = new THREE.Vector3();
+        this.yAxis = new THREE.Vector3();
+      },
+      applySmartOrientation: function (mQuat) {
+        const inner = document.getElementById("ar-model-root");
+        if (!inner) return;
+        if (this.tiltMode === "flat") {
+          inner.object3D.rotation.set(0, 0, 0);
+          return;
+        }
+        if (this.tiltMode === "upright") {
+          inner.object3D.rotation.set(-Math.PI * 0.44, 0, 0);
+          return;
+        }
+        // Auto-detect: jika -Z marker menghadap ke atas skrin kamera (skrin tegak), condongkan -80 deg X supaya jek berdiri tegak!
+        this.zAxis.set(0, 0, -1).applyQuaternion(mQuat);
+        if (this.zAxis.y > 0.55) {
+          inner.object3D.rotation.set(-Math.PI * 0.44, 0, 0);
+        } else {
+          inner.object3D.rotation.set(0, 0, 0);
+        }
+      },
+      resetScan: function () {
+        this.isVisible = false;
+        this.hasLockedPose = false;
+        this.el.object3D.visible = false;
+        window.dispatchEvent(new CustomEvent("ar-stable-lost"));
       },
       tick: function (time) {
         const marker = this.data.target;
@@ -157,27 +239,26 @@
 
         if (detectedNow) {
           this.lastSeenTime = time;
+          this.targetPos.copy(mObj.position);
+          // Pastikan jarak minimum dari lensa kamera supaya tidak terlalu dekat & terpotong
+          if (this.targetPos.z > -3.2) {
+            this.targetPos.z = -3.2;
+          }
+          this.targetQuat.copy(mObj.quaternion);
+          this.targetScale.copy(mObj.scale);
 
-          // Jika model dikunci (Pinned), biarkan di posisi stabil semasa
-          if (!this.isPinned) {
-            this.targetPos.copy(mObj.position);
-            // Angkat sedikit ke atas permukaan marker supaya tidak tenggelam ke dalam kertas
-            this.targetQuat.copy(mObj.quaternion);
-            this.targetScale.copy(mObj.scale);
-
-            if (!this.hasEverTracked || !this.isVisible) {
-              // Snap terus pada pengesanan pertama
-              modelObj.position.copy(this.targetPos);
-              modelObj.quaternion.copy(this.targetQuat);
-              modelObj.scale.copy(this.targetScale);
-              this.hasEverTracked = true;
-            } else {
-              // Penapisan halus (Exponential Lerp + Slerp) untuk buang getaran
-              const a = this.data.lerpFactor;
-              modelObj.position.lerp(this.targetPos, a);
-              modelObj.quaternion.slerp(this.targetQuat, a);
-              modelObj.scale.lerp(this.targetScale, a);
-            }
+          if (!this.hasLockedPose) {
+            modelObj.position.copy(this.targetPos);
+            modelObj.quaternion.copy(this.targetQuat);
+            modelObj.scale.copy(this.targetScale);
+            this.applySmartOrientation(this.targetQuat);
+            this.hasLockedPose = true;
+          } else {
+            const a = this.data.lerpFactor;
+            modelObj.position.lerp(this.targetPos, a);
+            modelObj.quaternion.slerp(this.targetQuat, a);
+            modelObj.scale.lerp(this.targetScale, a);
+            this.applySmartOrientation(modelObj.quaternion);
           }
 
           if (!this.isVisible) {
@@ -186,13 +267,15 @@
             window.dispatchEvent(new CustomEvent("ar-stable-found"));
           }
         } else {
-          // Jangan sembunyi serta-merta! Tunggu graceMs (1.8s) atau kekal jika dikunci
-          if (this.isVisible && !this.isPinned) {
-            if (time - this.lastSeenTime > this.data.graceMs) {
+          // Apabila marker hilang (cth: pengguna dekatkan kamera), kekalkan model jika autoHold = true!
+          if (this.isVisible && !this.autoHold) {
+            if (time - this.lastSeenTime > 1800) {
               this.isVisible = false;
               modelObj.visible = false;
               window.dispatchEvent(new CustomEvent("ar-stable-lost"));
             }
+          } else if (this.isVisible && this.autoHold) {
+            window.dispatchEvent(new CustomEvent("ar-stable-held"));
           }
         }
       }
@@ -219,8 +302,8 @@
     </a-marker>
 
     <!-- Model 3D Penstabil Luar Marker -->
-    <a-entity id="ar-stabilized-rig" stabilized-follower="target: #pascal-marker; graceMs: 1800; lerpFactor: 0.18">
-      <a-entity id="ar-model-root" position="0 0.08 0" rotation="0 0 0" scale="0.48 0.48 0.48"></a-entity>
+    <a-entity id="ar-stabilized-rig" stabilized-follower="target: #pascal-marker; lerpFactor: 0.16">
+      <a-entity id="ar-model-root" position="0 0.05 0" rotation="0 0 0" scale="0.58 0.58 0.58"></a-entity>
     </a-entity>
 
     <a-entity camera></a-entity>
@@ -269,59 +352,74 @@
 
     const statusPill = document.getElementById("markerStatus");
     const statusTxt = document.getElementById("statusTxt");
+    const scanReticle = document.getElementById("scanReticle");
+    const reticleHint = document.getElementById("reticleHint");
     const pinBtn = document.getElementById("pinBtn");
-    let markerVisible = false;
-    let isPinned = false;
+    const rescanBtn = document.getElementById("rescanBtn");
+    const tiltBtn = document.getElementById("tiltBtn");
+    let stateMode = "scanning"; // "scanning" | "found" | "held"
+    let autoHold = true;
 
     function refreshStatusText() {
       const en = PascalLab.lang === "en";
       statusPill.classList.remove("status-found", "status-pinned");
-      if (isPinned) {
-        statusPill.classList.add("status-pinned");
-        statusTxt.textContent = en ? "📌 3D Model Pinned (Steady)" : "📌 Model AR Dikunci (Stabil)";
-      } else if (markerVisible) {
+      if (stateMode === "found") {
         statusPill.classList.add("status-found");
-        statusTxt.textContent = en ? "✅ Marker Locked! 3D Active" : "✅ Marker Dikesan! Model 3D Stabil";
+        statusTxt.textContent = en ? "✅ Marker Locked! 3D Active" : "✅ Marker Dikesan! Model Aktif";
+        scanReticle.classList.add("hidden-reticle");
+      } else if (stateMode === "held") {
+        statusPill.classList.add("status-pinned");
+        statusTxt.textContent = en ? "📌 Held on Screen (Move freely)" : "📌 Model Dipegang (Boleh Dekat/Gerak)";
+        scanReticle.classList.add("hidden-reticle");
       } else {
         statusTxt.textContent = en ? "Point camera at Marker ID 5" : "Halakan kamera ke Marker ID 5";
+        scanReticle.classList.remove("hidden-reticle");
       }
+      reticleHint.textContent = en
+        ? "🎯 Align black MARKER ID 5 inside this box"
+        : "🎯 Letakkan petak MARKER ID 5 di dalam kotak ini";
     }
 
     window.addEventListener("ar-stable-found", () => {
-      markerVisible = true;
+      stateMode = "found";
       refreshStatusText();
+    });
+    window.addEventListener("ar-stable-held", () => {
+      if (stateMode !== "held") {
+        stateMode = "held";
+        refreshStatusText();
+      }
     });
     window.addEventListener("ar-stable-lost", () => {
-      markerVisible = false;
+      stateMode = "scanning";
       refreshStatusText();
     });
 
-    // Pin / Unpin AR model position so user can freeze it once detected
+    rescanBtn.addEventListener("click", () => {
+      const comp = rigEl.components["stabilized-follower"];
+      if (comp) comp.resetScan();
+    });
+
     pinBtn.addEventListener("click", () => {
       const comp = rigEl.components["stabilized-follower"];
-      if (!comp) return;
-      if (!comp.hasEverTracked && !isPinned) {
-        // Jika belum pernah kesan marker, letakkan terus di depan kamera dalam saiz selesa di skrin telefon
-        rigEl.object3D.position.set(0, -0.35, -3.85);
-        rigEl.object3D.rotation.set(0, 0, 0);
-        rigEl.object3D.scale.set(1, 1, 1);
-        rigEl.object3D.visible = true;
-        comp.isVisible = true;
-        comp.hasEverTracked = true;
-      }
-      isPinned = !isPinned;
-      comp.isPinned = isPinned;
-      pinBtn.classList.toggle("pinned", isPinned);
-      pinBtn.textContent = isPinned ? "🔓 Lepas Kunci" : "📌 Kunci AR";
+      autoHold = !autoHold;
+      if (comp) comp.autoHold = autoHold;
+      pinBtn.classList.toggle("pinned", autoHold);
+      pinBtn.textContent = autoHold ? "📌 Auto-Kekal: ON" : "📌 Auto-Kekal: OFF";
       refreshStatusText();
     });
 
-    // Orientation toggle (flat paper vs upright laptop monitor scanning)
-    let tiltMode = 0;
-    document.getElementById("tiltBtn").addEventListener("click", () => {
-      tiltMode = (tiltMode + 1) % 2;
-      rootEl.setAttribute("rotation", tiltMode === 0 ? "0 0 0" : "-70 0 0");
-      document.getElementById("tiltBtn").textContent = tiltMode === 0 ? "🔄 Meja Rata" : "🔄 Skrin Tegak";
+    const tiltModes = ["auto", "flat", "upright"];
+    const tiltLabels = ["📐 Auto-Sudut", "📐 Meja Rata", "📐 Skrin Tegak"];
+    let tiltIdx = 0;
+    tiltBtn.addEventListener("click", () => {
+      tiltIdx = (tiltIdx + 1) % tiltModes.length;
+      const comp = rigEl.components["stabilized-follower"];
+      if (comp) {
+        comp.tiltMode = tiltModes[tiltIdx];
+        comp.applySmartOrientation(rigEl.object3D.quaternion);
+      }
+      tiltBtn.textContent = tiltLabels[tiltIdx];
     });
 
     // UI Controls
