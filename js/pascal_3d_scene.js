@@ -70,8 +70,8 @@
           <a-torus position="0 1.10 0" rotation="90 0 0" radius="0.20" radius-tubular="0.015"
                    material="color: #64748b; metalness: 0.8"></a-torus>
 
-          <!-- Minyak Hidraulik Kiri -->
-          <a-cylinder id="oil-left" position="0 0.49 0" radius="0.175" height="0.68"
+          <!-- Minyak Hidraulik Kiri (height="1" tetap; diskala terus melalui object3D.scale.y supaya GPU tidak lag) -->
+          <a-cylinder id="oil-left" position="0 0.49 0" radius="0.175" height="1" scale="1 0.68 1"
                       material="color: #0ea5e9; emissive: #0369a1; emissiveIntensity: 0.35; opacity: 0.88; transparent: true"></a-cylinder>
 
           <!-- Kumpulan Omboh Kecil (Bergerak Turun Naik) -->
@@ -117,8 +117,8 @@
           <a-torus position="0 0.90 0" rotation="90 0 0" radius="0.50" radius-tubular="0.018"
                    material="color: #64748b; metalness: 0.8"></a-torus>
 
-          <!-- Minyak Hidraulik Kanan -->
-          <a-cylinder id="oil-right" position="0 0.35 0" radius="0.47" height="0.40"
+          <!-- Minyak Hidraulik Kanan (height="1" tetap; diskala terus melalui object3D.scale.y) -->
+          <a-cylinder id="oil-right" position="0 0.35 0" radius="0.47" height="1" scale="1 0.40 1"
                       material="color: #0ea5e9; emissive: #0369a1; emissiveIntensity: 0.35; opacity: 0.88; transparent: true"></a-cylinder>
 
           <!-- Kumpulan Omboh Besar + Kereta Bengkel (Bergerak Naik Turun) -->
@@ -309,35 +309,35 @@
         const forceScale = Math.min(1.15, Math.max(0.5, this.f1Input / PRESETS[this.preset].F1));
         const p = this.strokeProgress * forceScale;
 
-        // Update Left Oil & Piston (drops smoothly)
+        // Update Left Oil & Piston terus pada object3D (sifar rebuild geometri GPU!)
         const oilLeft = document.getElementById("oil-left");
         const pistonSmall = document.getElementById("piston-small-group");
         const smallDrop = 0.32 * p;
         const oilLeftH = 0.68 - smallDrop;
         const oilLeftY = 0.15 + oilLeftH / 2;
-        if (oilLeft) {
-          oilLeft.setAttribute("height", oilLeftH.toFixed(4));
-          oilLeft.setAttribute("position", `0 ${oilLeftY.toFixed(4)} 0`);
+        if (oilLeft && oilLeft.object3D) {
+          oilLeft.object3D.scale.y = oilLeftH;
+          oilLeft.object3D.position.y = oilLeftY;
         }
-        if (pistonSmall) {
-          pistonSmall.setAttribute("position", `0 ${(0.15 + oilLeftH + 0.02).toFixed(4)} 0`);
+        if (pistonSmall && pistonSmall.object3D) {
+          pistonSmall.object3D.position.y = 0.15 + oilLeftH + 0.02;
         }
 
-        // Update Right Oil & Large Piston + Car (rises smoothly)
+        // Update Right Oil & Large Piston + Car terus pada object3D
         const oilRight = document.getElementById("oil-right");
         const pistonLarge = document.getElementById("piston-large-group");
-        const largeRise = 0.22 * p; // Exaggerated visually so student sees lift clearly
+        const largeRise = 0.22 * p;
         const oilRightH = 0.40 + largeRise;
         const oilRightY = 0.15 + oilRightH / 2;
-        if (oilRight) {
-          oilRight.setAttribute("height", oilRightH.toFixed(4));
-          oilRight.setAttribute("position", `0 ${oilRightY.toFixed(4)} 0`);
+        if (oilRight && oilRight.object3D) {
+          oilRight.object3D.scale.y = oilRightH;
+          oilRight.object3D.position.y = oilRightY;
         }
-        if (pistonLarge) {
-          pistonLarge.setAttribute("position", `0 ${(0.15 + oilRightH + 0.03).toFixed(4)} 0`);
+        if (pistonLarge && pistonLarge.object3D) {
+          pistonLarge.object3D.position.y = 0.15 + oilRightH + 0.03;
         }
 
-        // Animate Pascal pressure particles along U-tube path
+        // Animate Pascal pressure particles along U-tube path terus pada object3D
         const speed = this.isPressed ? 0.55 : 0.18;
         this.particles.forEach((pt) => {
           pt.phase = (pt.phase + dt * speed) % 1;
@@ -345,25 +345,24 @@
           let x = 0, y = 0.21, z = 0;
 
           if (t < 0.25) {
-            // Down left cylinder (-0.65)
             const k = t / 0.25;
             x = -0.65;
             y = (0.15 + oilLeftH) - k * (oilLeftH - 0.06);
             z = 0.05;
           } else if (t < 0.75) {
-            // Across bottom pipe (-0.65 -> +0.55)
             const k = (t - 0.25) / 0.50;
             x = -0.65 + k * 1.20;
             y = 0.21;
             z = 0.06 * Math.sin(k * Math.PI);
           } else {
-            // Up right cylinder (+0.55)
             const k = (t - 0.75) / 0.25;
             x = 0.55;
             y = 0.21 + k * (oilRightH - 0.06);
             z = 0.05;
           }
-          pt.el.setAttribute("position", `${x.toFixed(3)} ${y.toFixed(3)} ${z.toFixed(3)}`);
+          if (pt.el && pt.el.object3D) {
+            pt.el.object3D.position.set(x, y, z);
+          }
         });
 
         requestAnimationFrame(tick);

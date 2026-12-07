@@ -182,10 +182,11 @@
 
   <script>
     /**
-     * Komponen Penstabil AR v2.2:
-     * 1. Auto-Kekal (ON secara lalai): Bila marker dijumpai sekali, model KEKAL aktif walaupun kamera didekatkan!
-     * 2. Auto-Sudut Pintar: Mengesan secara automatik sama ada buku baring di meja atau tegak di skrin komputer.
-     * 3. Low-Pass Filter (Lerp + Slerp) supaya bebas getaran.
+     * Komponen Penstabil AR (Anti-Hang + Tangkap & Kunci ke Tengah Skrin):
+     * 1. Bila marker ID 5 dikesan sekali, jika autoHold=true, model dikunci kemas di tengah skrin
+     *    kamera supaya pengguna bebas gerak telefon, cubit zoom & pusing 360 tanpa model hilang!
+     * 2. Jika autoHold=false (Mod Ikut Kertas), model ikut pergerakan kertas dengan penapisan halus.
+     * 3. Tiada event spam dalam tick() & tiada operasi berat supaya telefon tidak hang.
      */
     AFRAME.registerComponent("stabilized-follower", {
       schema: {
@@ -194,20 +195,33 @@
       },
       init: function () {
         this.isVisible = false;
-        this.autoHold = true;     // Kekal aktif bila dekatkan kamera
-        this.hasLockedPose = false;
+        this.autoHold = true;     // ON secara lalai: Tangkap sekali & kekalkan stabil di skrin!
+        this.isLockedOnScreen = false;
         this.lastSeenTime = 0;
-        this.tiltMode = "auto";   // "auto" | "flat" | "upright"
+        this.lastEventState = "scanning";
+        this.tiltMode = "auto";
         this.el.object3D.visible = false;
+
         this.targetPos = new THREE.Vector3();
         this.targetQuat = new THREE.Quaternion();
         this.targetScale = new THREE.Vector3(1, 1, 1);
+        this.centerPos = new THREE.Vector3(0, -0.36, -4.25);
+        this.identityQuat = new THREE.Quaternion();
         this.zAxis = new THREE.Vector3();
-        this.yAxis = new THREE.Vector3();
+      },
+      emitStateOnce: function (newState, evtName) {
+        if (this.lastEventState !== newState) {
+          this.lastEventState = newState;
+          window.dispatchEvent(new CustomEvent(evtName));
+        }
       },
       applySmartOrientation: function (mQuat) {
         const inner = document.getElementById("ar-model-root");
         if (!inner) return;
+        if (this.isLockedOnScreen) {
+          inner.object3D.rotation.set(0.08, 0, 0);
+          return;
+        }
         if (this.tiltMode === "flat") {
           inner.object3D.rotation.set(0, 0, 0);
           return;
@@ -216,7 +230,6 @@
           inner.object3D.rotation.set(-Math.PI * 0.44, 0, 0);
           return;
         }
-        // Auto-detect: jika -Z marker menghadap ke atas skrin kamera (skrin tegak), condongkan -80 deg X supaya jek berdiri tegak!
         this.zAxis.set(0, 0, -1).applyQuaternion(mQuat);
         if (this.zAxis.y > 0.55) {
           inner.object3D.rotation.set(-Math.PI * 0.44, 0, 0);
@@ -226,9 +239,9 @@
       },
       resetScan: function () {
         this.isVisible = false;
-        this.hasLockedPose = false;
+        this.isLockedOnScreen = false;
         this.el.object3D.visible = false;
-        window.dispatchEvent(new CustomEvent("ar-stable-lost"));
+        this.emitStateOnce("scanning", "ar-stable-lost");
       },
       tick: function (time) {
         const marker = this.data.target;
@@ -236,59 +249,74 @@
 
         const mObj = marker.object3D;
         const modelObj = this.el.object3D;
-        const detectedNow = mObj.visible === true;
+
+        // Jika sudah dikunci ke skrin (autoHold = true), biarkan pegun di tengah skrin dengan animasi lembut
+        if (this.isLockedOnScreen && this.autoHold) {
+          modelObj.position.lerp(this.centerPos, 0.14);
+          modelObj.quaternion.slerp(this.identityQuat, 0.14);
+          modelObj.scale.lerp(this.targetScale.set(1, 1, 1), 0.14);
+          return;
+        }
+
+        const detectedNow = mObj.visible === true && mObj.position.z < -0.5 && mObj.position.z > -20;
 
         if (detectedNow) {
           this.lastSeenTime = time;
-          this.targetPos.copy(mObj.position);
-          // Pastikan jarak minimum dari lensa kamera supaya tidak terlalu dekat & terpotong
-          if (this.targetPos.z > -3.2) {
-            this.targetPos.z = -3.2;
-          }
-          this.targetQuat.copy(mObj.quaternion);
-          this.targetScale.copy(mObj.scale);
 
-          if (!this.hasLockedPose) {
-            modelObj.position.copy(this.targetPos);
-            modelObj.quaternion.copy(this.targetQuat);
-            modelObj.scale.copy(this.targetScale);
-            this.applySmartOrientation(this.targetQuat);
-            this.hasLockedPose = true;
+          if (this.autoHold) {
+            // Tangkap terus dari posisi marker lalu kunci ke tengah skrin supaya stabil masa gerak/zoom!
+            if (!this.isVisible) {
+              modelObj.position.copy(mObj.position);
+              if (modelObj.position.z > -3.2) modelObj.position.z = -3.2;
+              modelObj.quaternion.copy(this.identityQuat);
+              modelObj.scale.set(1, 1, 1);
+              modelObj.visible = true;
+              this.isVisible = true;
+            }
+            this.isLockedOnScreen = true;
+            this.applySmartOrientation(this.identityQuat);
+            this.emitStateOnce("held", "ar-stable-held");
           } else {
-            const a = this.data.lerpFactor;
-            modelObj.position.lerp(this.targetPos, a);
-            modelObj.quaternion.slerp(this.targetQuat, a);
-            modelObj.scale.lerp(this.targetScale, a);
-            this.applySmartOrientation(modelObj.quaternion);
-          }
+            // Mod Ikut Kertas (Live AR)
+            this.targetPos.copy(mObj.position);
+            if (this.targetPos.z > -3.0) this.targetPos.z = -3.0;
+            this.targetQuat.copy(mObj.quaternion);
+            this.targetScale.copy(mObj.scale);
 
-          if (!this.isVisible) {
-            this.isVisible = true;
-            modelObj.visible = true;
-            window.dispatchEvent(new CustomEvent("ar-stable-found"));
+            if (!this.isVisible) {
+              modelObj.position.copy(this.targetPos);
+              modelObj.quaternion.copy(this.targetQuat);
+              modelObj.scale.copy(this.targetScale);
+              modelObj.visible = true;
+              this.isVisible = true;
+            } else {
+              const a = this.data.lerpFactor;
+              modelObj.position.lerp(this.targetPos, a);
+              modelObj.quaternion.slerp(this.targetQuat, a);
+              modelObj.scale.lerp(this.targetScale, a);
+            }
+            this.applySmartOrientation(modelObj.quaternion);
+            this.emitStateOnce("found", "ar-stable-found");
           }
         } else {
-          // Apabila marker hilang (cth: pengguna dekatkan kamera), kekalkan model jika autoHold = true!
           if (this.isVisible && !this.autoHold) {
-            if (time - this.lastSeenTime > 1800) {
+            if (time - this.lastSeenTime > 1500) {
               this.isVisible = false;
               modelObj.visible = false;
-              window.dispatchEvent(new CustomEvent("ar-stable-lost"));
+              this.emitStateOnce("scanning", "ar-stable-lost");
             }
-          } else if (this.isVisible && this.autoHold) {
-            window.dispatchEvent(new CustomEvent("ar-stable-held"));
           }
         }
       }
     });
   </script>
 
-  <!-- Scene WebAR A-Frame + AR.js (Ringan 640x480 @ 30fps supaya telefon tidak hang) -->
+  <!-- Scene WebAR A-Frame + AR.js (Ringan 640x480 @ 15fps supaya telefon laju & tidak hang) -->
   <a-scene
     embedded
     renderer="antialias: true; alpha: true; colorManagement: true;"
     vr-mode-ui="enabled: false"
-    arjs="sourceType: webcam; sourceWidth: 640; sourceHeight: 480; displayWidth: 640; displayHeight: 480; maxDetectionRate: 30; detectionMode: mono_and_matrix; matrixCodeType: 3x3_HAMMING63; cameraParametersUrl: ./libs/camera_para.dat; debugUIEnabled: false;">
+    arjs="sourceType: webcam; sourceWidth: 640; sourceHeight: 480; displayWidth: 640; displayHeight: 480; maxDetectionRate: 15; detectionMode: mono_and_matrix; matrixCodeType: 3x3_HAMMING63; cameraParametersUrl: ./libs/camera_para.dat; debugUIEnabled: false;">
 
     <!-- Marker Sensor Sahaja (Kosong supaya tak hilang mengejut pada 1 bingkai goyang) -->
     <a-marker
@@ -485,9 +513,12 @@
     pinBtn.addEventListener("click", () => {
       const comp = rigEl.components["stabilized-follower"];
       autoHold = !autoHold;
-      if (comp) comp.autoHold = autoHold;
+      if (comp) {
+        comp.autoHold = autoHold;
+        if (!autoHold) comp.isLockedOnScreen = false;
+      }
       pinBtn.classList.toggle("pinned", autoHold);
-      pinBtn.textContent = autoHold ? "📌 Auto-Kekal: ON" : "📌 Auto-Kekal: OFF";
+      pinBtn.textContent = autoHold ? "📌 Auto-Kekal: ON" : "📎 Ikut Kertas";
       refreshStatusText();
     });
 
